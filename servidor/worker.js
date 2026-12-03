@@ -42,7 +42,46 @@ return d && typeof d === "object" && d.p && typeof d.p === "object" && d.p.v ===
 d.p.t && Array.isArray(d.p.t.s) && (d.r === undefined || (typeof d.r === "object" && !Array.isArray(d.r)));
 }
 
+async function asegurarEsquema(db) {
+if (!esquemaListo) { await db.batch(ESQUEMA.map((s) => db.prepare(s))); esquemaListo = true; }
+}
+
+async function telegram(env, texto) {
+if (!env.TELEGRAM_TOKEN || !env.TELEGRAM_CHAT) return false;
+const r = await fetch("https://api.telegram.org/bot" + env.TELEGRAM_TOKEN + "/sendMessage", {
+method: "POST",
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: texto })
+});
+return r.ok;
+}
+
+// Resumen diario de uso, enviado por Telegram (programado en wrangler.toml)
+async function resumenDiario(env) {
+const db = env.DB;
+await asegurarEsquema(db);
+const t = ahora(), dia = 86400;
+const uno = (sql, ...args) => db.prepare(sql).bind(...args).first("n");
+const activos1 = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - dia);
+const activos7 = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - 7 * dia);
+const activos30 = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - 30 * dia);
+const nuevos = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", t - dia);
+const total = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", 0);
+const sugerencias = await uno("SELECT COUNT(*) AS n FROM opiniones WHERE recibido >= ?", t - dia);
+const salto = String.fromCharCode(10);
+const texto = [
+"Criterio · últimas 24 horas",
+"Lectores activos: " + activos1 + " (7 días: " + activos7 + " · 30 días: " + activos30 + ")",
+"Nuevos: " + nuevos + " · Total: " + total,
+"Sugerencias: " + sugerencias
+].join(salto);
+return telegram(env, texto);
+}
+
 export default {
+async scheduled(event, env, ctx) {
+ctx.waitUntil(resumenDiario(env));
+},
 async fetch(req, env, ctx) {
 const origenes = (env.ORIGENES || "https://donjavier72.github.io").split(",").map((s) => s.trim());
 const origen = req.headers.get("Origin") || "";
@@ -64,7 +103,7 @@ return json(500, { error: "error_interno" });
 async function manejar(req, env, ctx) {
 const db = env.DB;
 if (!db) fallar(500, "sin_base_de_datos");
-if (!esquemaListo) { await db.batch(ESQUEMA.map((s) => db.prepare(s))); esquemaListo = true; }
+await asegurarEsquema(db);
 
 const url = new URL(req.url);
 const accion = url.searchParams.get("accion") || "";
@@ -181,15 +220,9 @@ if (msg.length < 3 || msg.length > 2000) fallar(400, "mensaje_invalido");
 const at = contacto.indexOf("@");
 if (contacto && (contacto.length > 120 || at < 1 || contacto.includes(" ") || contacto.lastIndexOf(".") < at + 2)) fallar(400, "correo_invalido");
 await db.prepare("INSERT INTO opiniones (mensaje, contacto, pagina, recibido) VALUES (?, ?, ?, ?)").bind(msg, contacto, pagina, ahora()).run();
-if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT) {
 try {
-await fetch("https://api.telegram.org/bot" + env.TELEGRAM_TOKEN + "/sendMessage", {
-method: "POST",
-headers: { "Content-Type": "application/json" },
-body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: "Criterio: nueva sugerencia" + String.fromCharCode(10, 10) + msg + String.fromCharCode(10, 10) + (contacto ? "Contacto: " + contacto : "Anónima") + (pagina ? " · " + pagina : "") })
-});
+await telegram(env, "Criterio: nueva sugerencia" + String.fromCharCode(10, 10) + msg + String.fromCharCode(10, 10) + (contacto ? "Contacto: " + contacto : "Anónima") + (pagina ? " · " + pagina : ""));
 } catch (e) {}
-}
 return { ok: true };
 }
 

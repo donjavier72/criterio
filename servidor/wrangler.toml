@@ -9,3 +9,7 @@ keep_vars = true
 binding = "DB"
 database_name = "criterio"
 database_id = "d8c104ab-a483-4375-bc0a-88a902d7a6a6"
+
+# Resumen diario por Telegram: 08:00 UTC (9:00 en invierno y 10:00 en verano, hora de Madrid)
+[triggers]
+crons = ["0 8 * * *"]
