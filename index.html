@@ -78,12 +78,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 .btn:disabled{opacity:.4; cursor:default}
 .linkbtn{background:none; border:0; padding:4px 2px; font-size:13px; font-weight:600; color:var(--accent); cursor:pointer; text-decoration:underline; text-underline-offset:3px}
 
-.stars{display:inline-flex; align-items:center; gap:2px}
-.stars button{background:none; border:0; padding:6px 3px; cursor:pointer; line-height:0; color:var(--rule)}
-.stars button svg{width:20px; height:20px; display:block}
-.stars button.on{color:var(--accent)}
-@media (hover:hover){ .stars:hover button{color:var(--accent)} .stars button:hover ~ button{color:var(--rule)} }
-.stars .lbl{font-size:13px; color:var(--muted); margin-left:6px; min-width:64px}
+.votes{display:inline-flex; align-items:center; gap:4px}
+.vote{display:inline-flex; align-items:center; gap:5px; background:none; border:1px solid transparent; border-radius:999px; padding:5px 9px; cursor:pointer; color:var(--muted); font-size:13px; font-weight:600}
+.vote svg{width:18px; height:18px; display:block}
+.vote:hover{color:var(--ink); background:var(--accent-soft)}
+.vote[aria-pressed="true"]{color:var(--accent); border-color:var(--accent); background:var(--accent-soft)}
+.vote .t{display:none}
+.rate-box .vote .t{display:inline}
 .ctrls{display:inline-flex; align-items:center; gap:4px}
 .ban{background:none; border:0; padding:6px; cursor:pointer; color:var(--muted); line-height:0; border-radius:6px}
 .ban svg{width:19px; height:19px; display:block}
@@ -100,7 +101,7 @@ button,input,select,textarea{font:inherit;color:inherit}
 .reader .kicker{display:block; margin-top:18px}
 .reader h1{font-family:var(--display); font-weight:700; font-size:clamp(30px,6vw,44px); line-height:1.1; margin:10px 0 14px; text-wrap:balance}
 .dek{font-family:var(--display); font-size:21px; line-height:1.45; opacity:.88; margin:0 0 18px; text-wrap:pretty}
-.rate-box{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:12px 14px; background:var(--surface); border:1px solid var(--rule); border-radius:8px; margin:0 0 26px}
+.rate-box{display:flex; flex-wrap:wrap; align-items:center; gap:8px 14px; padding:14px 16px; background:var(--surface); border:1px solid var(--rule); border-radius:8px; margin:28px 0 0}
 .rate-box .q{font-size:14px; font-weight:600}
 .body p{font-family:var(--display); font-size:19.5px; line-height:1.62; margin:0 0 1.05em; text-wrap:pretty; hyphens:auto}
 .keys{margin:28px 0; padding:16px 18px; border-left:3px solid var(--accent); background:var(--accent-soft); border-radius:0 8px 8px 0}
@@ -201,8 +202,10 @@ footer a{font-weight:600; color:var(--ink)}
   /* Dirección del servidor de sincronización (servidor/sync.php subido al hosting). Vacía = sin sincronización. */
   var SYNC_URL = "https://criterio-sync.javier-612.workers.dev/";
   var KEY_P = "criterio.perfil.v1", KEY_R = "criterio.puntuaciones.v1", KEY_S = "criterio.sync.v1";
-  var LABELS = ["", "Nada", "Poco", "Normal", "Bastante", "Mucho"];
-  var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8z"/></svg>';
+  var KEY_G = "criterio.senales.v1";
+  var UP = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M7 10v11H3V10h4zm0 0l4-8c1.7 0 3 1.3 3 3v3h5.2c1.2 0 2.1 1.1 1.9 2.3l-1.4 8.2c-.2 1-1 1.5-1.9 1.5H7"/></svg>';
+  var DOWN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" d="M17 14V3h4v11h-4zm0 0l-4 8c-1.7 0-3-1.3-3-3v-3H4.8c-1.2 0-2.1-1.1-1.9-2.3l1.4-8.2c.2-1 1-1.5 1.9-1.5H17"/></svg>';
+  var PESO = { voto:0.6, abrir:0.15, final:0.3, fuente:0.2, ignorar:-0.1, ignorarTras:8, olvidoDiario:0.98 };
   var BAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="2"/></svg>';
   var S = { tax:null, secs:{}, tops:{}, index:null, eds:{}, edId:null, profile:null, ratings:{}, section:"Todas", showAll:false, banOpen:null, status:"loading", quiz:null };
   var $ = function(s){ return document.querySelector(s); };
@@ -246,15 +249,15 @@ footer a{font-weight:600; color:var(--ink)}
       return { status:r.status, data:j || {} };
     } finally { if (t) clearTimeout(t); }
   }
-  function payload(){ return { p:S.profile, r:S.ratings }; }
+  function payload(){ return { p:S.profile, r:S.ratings, g:S.signals }; }
   function mergeRatings(a, b){ var o = {}; [a || {}, b || {}].forEach(function(m){ Object.keys(m).forEach(function(k){ if (!o[k] || (m[k].at || 0) > (o[k].at || 0)) o[k] = m[k]; }); }); return o; }
   function adopt(d){
     if (!d || !d.p) return;
     refreeze();
     S.profile = d.p; S.profile.l = S.profile.l || {}; S.profile.b = S.profile.b || []; S.profile.t.k = S.profile.t.k || [];
-    S.ratings = d.r || {}; save(KEY_P, S.profile); save(KEY_R, S.ratings);
+    S.ratings = migrateVotes(d.r || {}); S.signals = d.g || {}; save(KEY_P, S.profile); save(KEY_R, S.ratings); save(KEY_G, S.signals);
   }
-  function combine(d){ refreeze(); S.profile = mergeProfiles(S.profile, d.p); S.ratings = mergeRatings(S.ratings, d.r); save(KEY_P, S.profile); save(KEY_R, S.ratings); }
+  function combine(d){ refreeze(); S.profile = mergeProfiles(S.profile, d.p); S.ratings = mergeRatings(S.ratings, migrateVotes(d.r || {})); S.signals = Object.assign({}, d.g || {}, S.signals); save(KEY_P, S.profile); save(KEY_R, S.ratings); save(KEY_G, S.signals); }
   function markDirty(){ if (!syncOn() || !SY.code) return; SY.dirty = true; saveSync(); clearTimeout(SY.timer); SY.timer = setTimeout(push, 1500); setState("busy"); }
   async function push(retry){
     if (!SY.code || !S.profile) return;
@@ -381,7 +384,7 @@ footer a{font-weight:600; color:var(--ink)}
     var rest = scored.filter(function(x){ return !used[x.it.id]; }).map(function(x){ return x.it; });
     return { picks:picks, explore:explore, rest:rest, all:picks.concat(explore) };
   }
-  /* La portada se calcula una vez por edición y se congela mientras la lees: puntuar o descartar
+  /* La portada se calcula una vez por edición y se congela mientras la lees: valorar o descartar
      no reordena ni quita noticias de la vista actual (los cambios se notan en la siguiente carga). */
   function frontFor(ed){
     var f = S.frozen;
@@ -395,20 +398,71 @@ footer a{font-weight:600; color:var(--ink)}
     return { picks:picks, explore:explore, rest:rest, all:picks.concat(explore) };
   }
   function refreeze(){ S.frozen = null; }
-  function rate(id, r){
-    var f = findItem(id); if (!f || !S.profile) return;
-    var it = f.item, prev = S.ratings[id], delta = (r - 3) * 0.4, prevDelta = prev ? (prev.r - 3) * 0.4 : 0, d = delta - prevDelta;
-    if (!d && prev) return;
+  /* Señales: votos explícitos (más / menos así) e implícitas (abrir, leer hasta el final, abrir una fuente, ignorar). */
+  function migrateVotes(m){
+    Object.keys(m).forEach(function(k){
+      var x = m[k]; if (!x || x.v !== undefined) return;
+      if (x.r >= 4) m[k] = { v:1, at:x.at }; else if (x.r <= 2) m[k] = { v:-1, at:x.at }; else delete m[k];
+    });
+    return m;
+  }
+  function nudge(it, d){
+    if (!d) return;
     function bump(key, k){ var v = (S.profile.l[key] || 0) + d * k; v = Math.max(-4, Math.min(4, Math.round(v * 100) / 100)); if (v) S.profile.l[key] = v; else delete S.profile.l[key]; }
     bump("s." + it.section, 1);
     (it.tags || []).slice(0, 3).forEach(function(t, i){ bump("k." + t, i === 0 ? 1 : 0.5); });
-    S.ratings[id] = { r:r, at:Date.now() };
+  }
+  function vote(id, v){
+    var f = findItem(id); if (!f || !S.profile) return;
+    var prev = S.ratings[id] ? S.ratings[id].v : 0, nv = prev === v ? 0 : v;
+    nudge(f.item, (nv - prev) * PESO.voto);
+    if (nv) S.ratings[id] = { v:nv, at:Date.now() }; else delete S.ratings[id];
     var ids = Object.keys(S.ratings);
     if (ids.length > 600){ ids.sort(function(a, b){ return S.ratings[a].at - S.ratings[b].at; }).slice(0, ids.length - 600).forEach(function(k){ delete S.ratings[k]; }); }
-    S.profile.n = (S.profile.n || 0) + (prev ? 0 : 1);
-    saveProfile(); save(KEY_R, S.ratings);
-    toast("Anotado: " + LABELS[r].toLowerCase());
+    S.profile.n = Object.keys(S.ratings).length;
+    save(KEY_R, S.ratings); saveProfile();
+    if (nv) toast(nv > 0 ? "Verás más noticias así" : "Verás menos noticias así");
     render();
+  }
+  function signal(id, kind){
+    var f = findItem(id); if (!f || !S.profile) return;
+    var g = S.signals[id] || (S.signals[id] = { at:Date.now() });
+    if (g[kind]) return;
+    g[kind] = 1; g.at = Date.now();
+    if (kind === "o"){ nudge(f.item, PESO.abrir); var t0 = (f.item.tags || [])[0]; if (t0 && S.profile.imp) delete S.profile.imp[t0]; }
+    else if (kind === "e") nudge(f.item, PESO.final);
+    else if (kind === "f") nudge(f.item, PESO.fuente);
+    var ids = Object.keys(S.signals);
+    if (ids.length > 800){ ids.sort(function(a, b){ return S.signals[a].at - S.signals[b].at; }).slice(0, ids.length - 800).forEach(function(k){ delete S.signals[k]; }); }
+    save(KEY_G, S.signals); saveProfile();
+  }
+  /* Ver un tema muchas veces en portada sin abrirlo nunca lo baja poco a poco. */
+  function seen(items){
+    if (!S.profile) return;
+    var changed = false; S.profile.imp = S.profile.imp || {};
+    items.forEach(function(it){
+      var g = S.signals[it.id] || (S.signals[it.id] = { at:Date.now() });
+      if (g.i) return;
+      g.i = 1; changed = true;
+      var t0 = (it.tags || [])[0]; if (!t0) return;
+      S.profile.imp[t0] = (S.profile.imp[t0] || 0) + 1;
+      if (S.profile.imp[t0] >= PESO.ignorarTras){
+        var v = Math.max(-4, Math.round(((S.profile.l["k." + t0] || 0) + PESO.ignorar) * 100) / 100);
+        if (v) S.profile.l["k." + t0] = v; else delete S.profile.l["k." + t0];
+        S.profile.imp[t0] = 0;
+      }
+    });
+    if (changed){ save(KEY_G, S.signals); saveProfile(); }
+  }
+  /* Olvido gradual: los gustos antiguos pesan menos (un 2 % menos por día). */
+  function decay(){
+    if (!S.profile) return;
+    var hoy = Math.floor(Date.now() / 86400000), dias = hoy - (S.profile.dy || hoy);
+    if (dias > 0){
+      var k = Math.pow(PESO.olvidoDiario, Math.min(dias, 365));
+      Object.keys(S.profile.l).forEach(function(key){ var v = Math.round(S.profile.l[key] * k * 100) / 100; if (Math.abs(v) < 0.05) delete S.profile.l[key]; else S.profile.l[key] = v; });
+    }
+    if (S.profile.dy !== hoy){ S.profile.dy = hoy; save(KEY_P, S.profile); }
   }
   function block(id, kind){
     var f = findItem(id); if (!f) return;
@@ -466,10 +520,11 @@ footer a{font-weight:600; color:var(--ink)}
   }
 
   /* ---------- Vistas ---------- */
-  function starsHTML(it){
-    var v = S.ratings[it.id] ? S.ratings[it.id].r : 0, h = '<div class="stars" role="group" aria-label="¿Cuánto te interesa esta noticia?">';
-    for (var n = 1; n <= 5; n++) h += '<button type="button" class="' + (n <= v ? "on" : "") + '" data-rate="' + n + '" data-item="' + esc(it.id) + '" aria-label="' + n + ' de 5: ' + LABELS[n] + '" aria-pressed="' + (n === v) + '">' + STAR + '</button>';
-    return h + '<span class="lbl">' + (v ? LABELS[v] : "Sin puntuar") + '</span></div>';
+  function votesHTML(it){
+    var v = S.ratings[it.id] ? S.ratings[it.id].v : 0, id = esc(it.id);
+    return '<div class="votes" role="group" aria-label="¿Te interesa este tipo de noticia?">' +
+      '<button type="button" class="vote" data-vote="1" data-item="' + id + '" aria-pressed="' + (v === 1) + '" title="Más así">' + UP + '<span class="t">Más así</span></button>' +
+      '<button type="button" class="vote" data-vote="-1" data-item="' + id + '" aria-pressed="' + (v === -1) + '" title="Menos así">' + DOWN + '<span class="t">Menos así</span></button></div>';
   }
   function controlsHTML(it){
     var bl = blockOf(it);
@@ -480,7 +535,7 @@ footer a{font-weight:600; color:var(--ink)}
         '<button type="button" class="opt" data-block="section" data-item="' + esc(it.id) + '">Toda la sección ' + esc(secLabel(it.section)) + '</button>' +
         '<button type="button" class="linkbtn" data-ban-cancel="1">Cancelar</button></div>';
     }
-    return '<div class="ctrls">' + starsHTML(it) + '<button type="button" class="ban" data-ban="' + esc(it.id) + '" aria-label="Descartar este tipo de noticias" title="Descartar este tipo de noticias">' + BAN + '</button></div>';
+    return '<div class="ctrls">' + votesHTML(it) + '<button type="button" class="ban" data-ban="' + esc(it.id) + '" aria-label="Descartar este tipo de noticias" title="Descartar este tipo de noticias">' + BAN + '</button></div>';
   }
   function kickerHTML(it, explore){ return '<span class="kicker">' + (explore ? '<span class="explore">Para descubrir</span>' : '') + esc(secLabel(it.section)) + '</span>'; }
   function cardHTML(it, lead, explore){
@@ -493,6 +548,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (!ed){ $("#dateline").textContent = ""; return '<div class="state">Todavía no hay ninguna edición publicada. Las ediciones salen por la mañana y por la tarde: vuelve dentro de un rato.</div>'; }
     $("#dateline").textContent = cap(fmtLong(ed.createdAt)) + " · " + (ed.label || "");
     var P = frontFor(ed), exploreIds = {}; P.explore.forEach(function(it){ exploreIds[it.id] = 1; });
+    setTimeout(function(){ seen(P.all); }, 0);
     var list = S.showAll ? P.all.concat(P.rest) : P.all;
     var sections = ["Todas"]; list.forEach(function(it){ var l = secLabel(it.section); if (sections.indexOf(l) < 0) sections.push(l); });
     if (sections.indexOf(S.section) < 0) S.section = "Todas";
@@ -517,10 +573,10 @@ footer a{font-weight:600; color:var(--ink)}
     var h = '<article class="reader"><a class="back" href="#">← Portada</a>' + kickerHTML(it, false) +
       '<h1>' + esc(it.title) + '</h1><p class="dek">' + esc(it.summary) + '</p>' +
       '<div class="aibar" role="note" style="margin:0 0 18px"><span>Texto generado por IA a partir de las fuentes enlazadas al final, sin revisión humana. Puede contener errores.</span></div>' +
-      '<div class="rate-box"><span class="q">¿Cuánto te ha interesado?</span>' + controlsHTML(it) + '</div>' +
       '<div class="body">' + (it.body || []).map(function(p){ return '<p>' + esc(p) + '</p>'; }).join("") + '</div>';
     if ((it.keyPoints || []).length) h += '<aside class="keys"><h3>Claves</h3><ul>' + it.keyPoints.map(function(k){ return '<li>' + esc(k) + '</li>'; }).join("") + '</ul></aside>';
-    if ((it.sources || []).length) h += '<div class="sources"><h3>Fuentes consultadas</h3><ul>' + it.sources.map(function(s){ return '<li><a href="' + esc(safeUrl(s.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(s.name || "Fuente") + '</a></li>'; }).join("") + '</ul></div>';
+    h += '<div class="rate-box" id="finlectura"><span class="q">¿Más noticias como esta?</span>' + controlsHTML(it) + '</div>';
+    if ((it.sources || []).length) h += '<div class="sources"><h3>Fuentes consultadas</h3><ul>' + it.sources.map(function(s){ return '<li><a href="' + esc(safeUrl(s.url)) + '" target="_blank" rel="noopener noreferrer" data-fuente="' + esc(it.id) + '">' + esc(s.name || "Fuente") + '</a></li>'; }).join("") + '</ul></div>';
     h += nxt ? '<a class="next" href="#n/' + esc(nxt.id) + '"><span>Siguiente noticia</span><strong>' + esc(nxt.title) + '</strong></a>' : '<a class="next" href="#"><span>Has llegado al final</span><strong>Volver a la portada</strong></a>';
     return h + '</article>';
   }
@@ -532,11 +588,11 @@ footer a{font-weight:600; color:var(--ink)}
     var up = ent.filter(function(e){ return e.v >= 0.8; }).sort(function(a, b){ return b.v - a.v; }).slice(0, 4);
     var down = ent.filter(function(e){ return e.v <= -0.8; }).sort(function(a, b){ return a.v - b.v; }).slice(0, 4);
     var found = up.filter(function(e){ return e.k.indexOf("s.") === 0 && t.s.indexOf(e.k.slice(2)) < 0; });
-    if (up.length) out.push("Por tus puntuaciones, te estoy mostrando más de " + up.map(function(e){ return label(e.k); }).join(", ") + ".");
+    if (up.length) out.push("Por lo que valoras y lees, te estoy mostrando más de " + up.map(function(e){ return label(e.k); }).join(", ") + ".");
     if (found.length) out.push("Has descubierto que también te interesa " + found.map(function(e){ return label(e.k); }).join(", ") + ", que no marcaste al principio.");
     if (down.length) out.push("En cambio, estoy bajando " + down.map(function(e){ return label(e.k); }).join(", ") + ".");
     if (p.b.length) out.push("Has descartado " + p.b.map(blockLabel).join(", ") + ": no te las enseño.");
-    if (!p.n) out.push("Aún no has puntuado ninguna noticia. Cada estrella que pongas ajusta la siguiente portada.");
+    if (!p.n) out.push("Aún no has valorado ninguna noticia. Cada «Más así» o «Menos así» ajusta la siguiente portada, y también aprendo de lo que abres y lees hasta el final.");
     return out;
   }
   function renderProfile(){
@@ -544,7 +600,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (!S.profile) return '<section class="page"><a class="back" href="#">← Portada</a><h1>Aún no tienes perfil</h1><p><a class="btn" href="#bienvenida">Hacer el test</a></p></section>';
     var rows = S.tax.sections.map(function(s){ return { s:s, v:w("s." + s.id) }; }).sort(function(a, b){ return b.v - a.v; });
     var h = '<section class="page"><a class="back" href="#">← Portada</a><h1>Lo que voy aprendiendo de ti</h1>' +
-      '<p class="lead-p">' + (S.profile.n === 1 ? "Llevas 1 noticia puntuada." : "Llevas " + (S.profile.n || 0) + " noticias puntuadas.") + (SY.code ? " Se guarda con tu código de lector, sin datos personales." : " Todo esto se guarda solo en este navegador.") + '</p>' +
+      '<p class="lead-p">' + (S.profile.n === 1 ? "Llevas 1 noticia valorada." : "Llevas " + (S.profile.n || 0) + " noticias valoradas.") + (SY.code ? " Se guarda con tu código de lector, sin datos personales." : " Todo esto se guarda solo en este navegador.") + '</p>' +
       '<div class="learned">' + learnedText().map(function(p){ return '<p>' + esc(p) + '</p>'; }).join("") + '</div>';
     h += '<h2>Interés por sección</h2><table class="tbl"><thead><tr><th>Sección</th><th>Interés</th></tr></thead><tbody>' +
       rows.map(function(r){ var pct = Math.max(0, Math.min(100, (r.v + 2) / 8 * 100)); return '<tr><td>' + esc(r.s.label) + '</td><td><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></td></tr>'; }).join("") + '</tbody></table>';
@@ -601,7 +657,7 @@ footer a{font-weight:600; color:var(--ink)}
         '<div class="box"><strong>Antes de empezar, conviene que sepas que:</strong><ul style="margin:0; padding-left:20px; display:grid; gap:6px">' +
         '<li>Todas las noticias las escribe automáticamente una inteligencia artificial (Claude, de Anthropic) a partir de fuentes públicas accesibles. <strong>No hay redacción ni revisión humana</strong> y puede haber errores: cada noticia enlaza sus fuentes para que las compruebes.</li>' +
         (syncOn() ? '<li>No necesitas cuenta ni correo. Al terminar recibirás un código de lector de 4 caracteres: tus preferencias se guardan asociadas a ese código, sin ningún dato personal, y con él puedes usar Criterio en otros dispositivos.</li></ul></div>'
-          : '<li>No necesitas cuenta. Tus respuestas y puntuaciones se guardan solo en este navegador. Nada se envía a ningún servidor.</li></ul></div>') +
+          : '<li>No necesitas cuenta. Tus respuestas y valoraciones se guardan solo en este navegador. Nada se envía a ningún servidor.</li></ul></div>') +
         '<div class="nav"><span></span><button type="button" class="btn" data-q="next">Empezar el test</button></div>' +
         (S.profile || !syncOn() ? '' : '<div class="box" style="margin-top:22px"><label for="codein"><strong>¿Ya usas Criterio en otro dispositivo?</strong> Escribe tu código de lector y te saltas el test.</label><div class="row"><input id="codein" class="codein" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PX"><button type="button" class="btn ghost" data-link="1">Entrar con mi código</button></div></div>');
       return h + '</section>';
@@ -655,7 +711,7 @@ footer a{font-weight:600; color:var(--ink)}
     $("#dateline").textContent = "Privacidad";
     return '<section class="page"><a class="back" href="#">← Portada</a><h1>Privacidad</h1>' +
       '<p class="lead-p">Criterio no tiene cuentas de usuario, no pide nombre ni correo, y no usa cookies ni herramientas de analítica o publicidad.</p>' +
-      '<h2>Qué se guarda y dónde</h2><p>Tus respuestas al test, tus puntuaciones y tus descartes se guardan en el almacenamiento local de tu navegador (localStorage).</p>' +
+      '<h2>Qué se guarda y dónde</h2><p>Tus respuestas al test, tus valoraciones («Más así» / «Menos así»), tus descartes y unas señales básicas de lectura (qué noticias abres, si llegas al final y si abres sus fuentes) se guardan en el almacenamiento local de tu navegador (localStorage). Solo sirven para ordenar tu portada.</p>' +
       (syncOn() ? '<p>Para que puedas usar Criterio en varios dispositivos, esas mismas preferencias de lectura se guardan también en un servidor propio del proyecto, asociadas a un código de lector de 4 caracteres generado al azar. Ese código no está vinculado a ningún dato personal: no se guarda tu nombre, tu correo ni tu dirección IP. Para evitar abusos, el servidor cuenta las peticiones por conexión durante una hora usando un resumen irreversible de la IP, que se borra a las dos horas. Se conservan las últimas versiones de cada perfil para poder deshacer cambios. Los perfiles sin uso durante 12 meses se eliminan.</p>' +
         '<p>Quien conozca tu código puede ver y modificar tus preferencias de lectura, así que no lo publiques. Puedes desenlazar un navegador o borrar tu perfil del servidor cuando quieras desde «Tu perfil».</p>' +
         '<h2>Sugerencias</h2><p>Si envías una sugerencia, se guarda su texto y, solo si lo escribes, tu correo, con el único fin de leerla y, si lo pides, responderte. Puedes pedir que se borre escribiendo a través de las incidencias del proyecto en GitHub.</p>'
@@ -665,6 +721,16 @@ footer a{font-weight:600; color:var(--ink)}
   }
 
   /* ---------- Render y eventos ---------- */
+  var lectura = null;
+  function watchReading(id){
+    if (lectura){ lectura.disconnect(); lectura = null; }
+    if (!findItem(id)) return;
+    signal(id, "o");
+    var fin = document.getElementById("finlectura");
+    if (!fin || !window.IntersectionObserver) return;
+    lectura = new IntersectionObserver(function(es){ if (es.some(function(e){ return e.isIntersecting; })){ signal(id, "e"); lectura.disconnect(); lectura = null; } });
+    lectura.observe(fin);
+  }
   function render(){
     var main = $("#main"), hash = location.hash.replace(/^#/, "");
     if (S.status === "error"){ main.innerHTML = '<div class="state">No he podido cargar las ediciones. Recarga la página en unos minutos.</div>'; return; }
@@ -672,7 +738,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (hash === "acerca") main.innerHTML = renderAbout();
     else if (hash === "privacidad") main.innerHTML = renderPrivacy();
     else if (hash === "bienvenida" || !S.profile) main.innerHTML = renderQuiz();
-    else if (hash.indexOf("n/") === 0) main.innerHTML = renderReader(hash.slice(2));
+    else if (hash.indexOf("n/") === 0){ main.innerHTML = renderReader(hash.slice(2)); watchReading(hash.slice(2)); }
     else if (hash === "perfil") main.innerHTML = renderProfile();
     else main.innerHTML = renderFront();
   }
@@ -692,7 +758,8 @@ footer a{font-weight:600; color:var(--ink)}
     if (t.closest("[data-ban-cancel]")){ S.banOpen = null; render(); return; }
     if ((el = t.closest("[data-block]"))){ block(el.getAttribute("data-item"), el.getAttribute("data-block")); return; }
     if ((el = t.closest("[data-unblock]"))){ unblock(el.getAttribute("data-unblock")); return; }
-    if ((el = t.closest("[data-rate]"))){ ev.preventDefault(); rate(el.getAttribute("data-item"), Number(el.getAttribute("data-rate"))); return; }
+    if ((el = t.closest("[data-vote]"))){ ev.preventDefault(); vote(el.getAttribute("data-item"), Number(el.getAttribute("data-vote"))); return; }
+    if ((el = t.closest("[data-fuente]"))){ signal(el.getAttribute("data-fuente"), "f"); }
     if ((el = t.closest("[data-section]"))){ S.section = el.getAttribute("data-section"); render(); return; }
     if (t.closest("[data-showall]")){ S.showAll = true; render(); return; }
     if (t.closest("[data-copy]")){
@@ -730,10 +797,10 @@ footer a{font-weight:600; color:var(--ink)}
       return;
     }
     if (t.closest("[data-wipe]")){
-      if (!window.confirm(SY.code ? "¿Borrar tu perfil, tus puntuaciones y tu código " + SY.code + " de este navegador y del servidor? Los demás dispositivos enlazados también lo perderán. No se puede deshacer." : "¿Borrar tu perfil y tus puntuaciones de este navegador? No se puede deshacer.")) return;
+      if (!window.confirm(SY.code ? "¿Borrar tu perfil, tus valoraciones y tu código " + SY.code + " de este navegador y del servidor? Los demás dispositivos enlazados también lo perderán. No se puede deshacer." : "¿Borrar tu perfil y tus valoraciones de este navegador? No se puede deshacer.")) return;
       if (SY.code){ api("borrar", SY.code, {}).catch(function(){}); }
       SY.code = null; SY.rev = 0; SY.dirty = false; saveSync(); renderChip();
-      del(KEY_P); del(KEY_R); S.profile = null; S.ratings = {}; S.quiz = null; history.replaceState(null, "", location.pathname + location.search); render(); window.scrollTo(0, 0); return;
+      del(KEY_P); del(KEY_R); del(KEY_G); S.profile = null; S.ratings = {}; S.signals = {}; S.quiz = null; history.replaceState(null, "", location.pathname + location.search); render(); window.scrollTo(0, 0); return;
     }
     if (t.closest(".mast h1 a")){ S.section = "Todas"; S.showAll = false; if (S.index && S.index.editions.length) S.edId = S.index.editions[0].id; }
   });
@@ -763,7 +830,7 @@ footer a{font-weight:600; color:var(--ink)}
   }
 
   async function init(){
-    S.profile = load(KEY_P); S.ratings = load(KEY_R) || {};
+    S.profile = load(KEY_P); S.ratings = migrateVotes(load(KEY_R) || {}); S.signals = load(KEY_G) || {};
     if (S.profile && (!S.profile.t || !Array.isArray(S.profile.t.s))) S.profile = null;
     if (S.profile){ S.profile.l = S.profile.l || {}; S.profile.b = S.profile.b || []; S.profile.t.k = S.profile.t.k || []; }
     render();
@@ -776,6 +843,7 @@ footer a{font-weight:600; color:var(--ink)}
       S.status = "ready";
     } catch(e){ S.status = "error"; }
     var sy = load(KEY_S); if (sy){ SY.code = sy.code || null; SY.rev = sy.rev || 0; SY.dirty = !!sy.dirty; }
+    decay();
     renderChip();
     if (syncOn()) $("#fblink").hidden = false;
     if (location.hash.indexOf("#p=") === 0) handleImportHash();
