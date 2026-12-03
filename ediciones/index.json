@@ -1,6 +1,13 @@
 {
- "updatedAt": "2026-12-03T11:29:19Z",
+ "updatedAt": "2026-12-03T18:55:06Z",
  "editions": [
+  {
+   "id": "2026-12-03-tarde",
+   "label": "Edición de la tarde",
+   "createdAt": "2026-12-03T18:55:06Z",
+   "file": "ediciones/2026-12-03-tarde.json",
+   "count": 30
+  },
   {
    "id": "2026-12-03-especial-1220",
    "label": "Edición especial",
