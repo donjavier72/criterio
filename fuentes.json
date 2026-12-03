@@ -1,6 +1,29 @@
 {
  "actualizado": "2026-12-03",
- "nota": "Estado de acceso con WebFetch desde el entorno de tareas programadas. Lo revisa cada mes la tarea «Criterio: revisión de fuentes». 'bloqueado' incluye SITE_BLOCKED y robots: no se sortea nunca.",
+ "nota": "Estado de acceso con WebFetch desde el entorno de tareas programadas. 'bloqueado' incluye SITE_BLOCKED y robots: no se sortea nunca. Ámbito acotado: los titulares salen solo de las portadas de 'principales'; el resto de 'funcionan' se usa solo para contrastar noticias concretas mediante WebSearch, no para leer portadas.",
+ "principales": {
+  "oficiales": [
+   "lamoncloa.gob.es",
+   "boe.es",
+   "ine.es",
+   "aemet.es"
+  ],
+  "progresistas": [
+   "eldiario.es",
+   "publico.es"
+  ],
+  "conservadores": [
+   "elespanol.com",
+   "theobjective.com",
+   "eldebate.com",
+   "vozpopuli.com"
+  ],
+  "neutros": [
+   "telemadrid.es",
+   "euronews.com",
+   "aljazeera.com"
+  ]
+ },
  "funcionan": {
   "oficiales": [
    "lamoncloa.gob.es",
@@ -80,68 +103,14 @@
   "rfebm.com"
  ],
  "por_probar": [
-  "bolsasymercados.es",
-  "poderjudicial.es",
-  "fiscal.es",
-  "cnmv.es",
-  "consilium.europa.eu",
-  "europarl.europa.eu",
-  "news.un.org/es",
-  "who.int/es",
-  "agenciasinc.es",
-  "servimedia.es",
-  "newtral.es",
-  "maldita.es",
-  "civio.es",
-  "eleconomista.es",
-  "elindependiente.com",
-  "huffingtonpost.es",
-  "theconversation.com/es",
-  "france24.com/es",
-  "dw.com/es",
-  "rfi.fr/es",
-  "cnnespanol.cnn.com",
-  "swissinfo.ch/spa",
-  "3cat.cat",
-  "eitb.eus",
-  "apuntmedia.es",
-  "canalsur.es",
-  "crtvg.es",
-  "rtvc.es",
-  "aragondigital.es",
-  "heraldo.es",
   "elcorreo.com",
   "diariodesevilla.es",
-  "lanuevaespana.es",
-  "farodevigo.es",
-  "diariodenavarra.es",
-  "es.ara.cat",
-  "npr.org",
-  "politico.eu",
-  "cnbc.com",
-  "lemonde.fr",
-  "abc.net.au",
-  "cbc.ca",
-  "arstechnica.com",
-  "nature.com",
-  "science.org",
-  "newscientist.com",
-  "space.com",
-  "uefa.com",
-  "euroleaguebasketball.net",
-  "atptour.com",
-  "formula1.com",
-  "diariovasco.com",
-  "lasprovincias.es",
-  "ideal.es",
-  "elnortedecastilla.es",
-  "diariosur.es",
-  "hoy.es",
-  "eldiariomontanes.es",
-  "larioja.com",
-  "diariodecadiz.es",
-  "elplural.com",
-  "elsaltodiario.com"
+  "elindependiente.com",
+  "bolsasymercados.es",
+  "poderjudicial.es",
+  "newtral.es",
+  "france24.com/es",
+  "dw.com/es"
  ],
  "lineas_editoriales": {
   "progresista": [
