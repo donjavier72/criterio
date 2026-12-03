@@ -125,6 +125,18 @@ button,input,select,textarea{font:inherit;color:inherit}
 .tbl td{padding:9px 6px; border-bottom:1px solid var(--rule); vertical-align:middle}
 .bar{height:8px; background:var(--rule); border-radius:4px; overflow:hidden; min-width:90px}
 .bar i{display:block; height:100%; background:var(--accent)}
+.prefs{list-style:none; margin:0; padding:0; border-top:1px solid var(--rule)}
+.prefs li{display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:8px 14px; padding:10px 0; border-bottom:1px solid var(--rule)}
+.prefs .nm{font-size:15.5px; font-weight:600}
+.prefs .nm small{display:block; font-size:12px; font-weight:500; color:var(--muted)}
+.seg{display:inline-flex; border:1px solid var(--rule); border-radius:999px; overflow:hidden; background:var(--surface)}
+.seg button{border:0; background:none; padding:6px 10px; font-size:13px; font-weight:600; color:var(--muted); cursor:pointer}
+.seg button + button{border-left:1px solid var(--rule)}
+.seg button[aria-pressed="true"]{background:var(--accent); color:#fff}
+@media (prefers-color-scheme: dark){ .seg button[aria-pressed="true"]{color:#0b1020} }
+@media (max-width:560px){ .prefs li{flex-direction:column; align-items:flex-start} .seg button{padding:6px 9px; font-size:12.5px} }
+.addrow{display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-top:12px}
+.addrow select{font-size:14px; padding:7px 10px; border:1px solid var(--rule); border-radius:8px; background:var(--surface)}
 .list{list-style:none; margin:0; padding:0; border-top:1px solid var(--rule)}
 .list li{display:flex; justify-content:space-between; align-items:center; gap:12px; padding:10px 0; border-bottom:1px solid var(--rule)}
 .box{background:var(--surface); border:1px solid var(--rule); border-radius:10px; padding:16px; display:grid; gap:12px}
@@ -588,22 +600,40 @@ footer a{font-weight:600; color:var(--ink)}
     var up = ent.filter(function(e){ return e.v >= 0.8; }).sort(function(a, b){ return b.v - a.v; }).slice(0, 4);
     var down = ent.filter(function(e){ return e.v <= -0.8; }).sort(function(a, b){ return a.v - b.v; }).slice(0, 4);
     var found = up.filter(function(e){ return e.k.indexOf("s.") === 0 && t.s.indexOf(e.k.slice(2)) < 0; });
-    if (up.length) out.push("Por lo que valoras y lees, te estoy mostrando más de " + up.map(function(e){ return label(e.k); }).join(", ") + ".");
+    if (up.length) out.push("Ahora mismo te muestro más de " + up.map(function(e){ return label(e.k); }).join(", ") + ".");
     if (found.length) out.push("Has descubierto que también te interesa " + found.map(function(e){ return label(e.k); }).join(", ") + ", que no marcaste al principio.");
-    if (down.length) out.push("En cambio, estoy bajando " + down.map(function(e){ return label(e.k); }).join(", ") + ".");
+    if (down.length) out.push("Y menos de " + down.map(function(e){ return label(e.k); }).join(", ") + ".");
     if (p.b.length) out.push("Has descartado " + p.b.map(blockLabel).join(", ") + ": no te las enseño.");
     if (!p.n) out.push("Aún no has valorado ninguna noticia. Cada «Más así» o «Menos así» ajusta la siguiente portada, y también aprendo de lo que abres y lees hasta el final.");
     return out;
   }
+  var NIVELES = [["Nada", -2.5], ["Poco", -1], ["Normal", 0.5], ["Bastante", 2], ["Mucho", 3.5]];
+  function nivelDe(v){ var best = 0; NIVELES.forEach(function(n, i){ if (Math.abs(v - n[1]) < Math.abs(v - NIVELES[best][1])) best = i; }); return best; }
+  function prefRow(key, label, sub){
+    var cur = nivelDe(w(key));
+    return '<li><span class="nm">' + esc(label) + (sub ? '<small>' + esc(sub) + '</small>' : '') + '</span><span class="seg" role="group" aria-label="Interés en ' + esc(label) + '">' +
+      NIVELES.map(function(n, i){ return '<button type="button" data-lvl="' + esc(key) + '" data-i="' + i + '" aria-pressed="' + (i === cur) + '">' + n[0] + '</button>'; }).join("") + '</span></li>';
+  }
+  function setNivel(key, i){
+    if (!S.profile || !NIVELES[i]) return;
+    var v = Math.round((NIVELES[i][1] - baseW(key)) * 100) / 100;
+    if (v) S.profile.l[key] = v; else delete S.profile.l[key];
+    if (key.indexOf("k.") === 0 && S.profile.imp) delete S.profile.imp[key.slice(2)];
+    refreeze(); saveProfile(); render();
+    toast("Interés en " + (key.indexOf("s.") === 0 ? secLabel(key.slice(2)) : topLabel(key.slice(2))) + ": " + NIVELES[i][0].toLowerCase());
+  }
   function renderProfile(){
     $("#dateline").textContent = "Tu perfil de lector";
     if (!S.profile) return '<section class="page"><a class="back" href="#">← Portada</a><h1>Aún no tienes perfil</h1><p><a class="btn" href="#bienvenida">Hacer el test</a></p></section>';
-    var rows = S.tax.sections.map(function(s){ return { s:s, v:w("s." + s.id) }; }).sort(function(a, b){ return b.v - a.v; });
     var h = '<section class="page"><a class="back" href="#">← Portada</a><h1>Lo que voy aprendiendo de ti</h1>' +
       '<p class="lead-p">' + (S.profile.n === 1 ? "Llevas 1 noticia valorada." : "Llevas " + (S.profile.n || 0) + " noticias valoradas.") + (SY.code ? " Se guarda con tu código de lector, sin datos personales." : " Todo esto se guarda solo en este navegador.") + '</p>' +
       '<div class="learned">' + learnedText().map(function(p){ return '<p>' + esc(p) + '</p>'; }).join("") + '</div>';
-    h += '<h2>Interés por sección</h2><table class="tbl"><thead><tr><th>Sección</th><th>Interés</th></tr></thead><tbody>' +
-      rows.map(function(r){ var pct = Math.max(0, Math.min(100, (r.v + 2) / 8 * 100)); return '<tr><td>' + esc(r.s.label) + '</td><td><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></td></tr>'; }).join("") + '</tbody></table>';
+    h += '<h2>Ajusta tus intereses</h2><p class="hint">Cambia a mano cuánto te interesa cada sección o tema. Lo que valores y leas después lo seguirá afinando. Los cambios se ven en tu portada al volver a ella.</p>';
+    h += '<h3 class="step-n" style="margin:18px 0 6px">Secciones</h3><ul class="prefs">' + S.tax.sections.map(function(sec){ return prefRow("s." + sec.id, sec.label); }).join("") + '</ul>';
+    var tops = S.tax.topics.filter(function(tp){ return S.profile.t.k.indexOf(tp.id) >= 0 || S.profile.l["k." + tp.id] !== undefined; });
+    h += '<h3 class="step-n" style="margin:22px 0 6px">Temas concretos</h3>' + (tops.length ? '<ul class="prefs">' + tops.map(function(tp){ return prefRow("k." + tp.id, tp.label, secLabel(tp.section)); }).join("") + '</ul>' : '<p class="hint">Aún no tienes temas concretos. Añade alguno o deja que los vaya descubriendo con lo que lees.</p>');
+    var resto = S.tax.topics.filter(function(tp){ return tops.indexOf(tp) < 0; });
+    if (resto.length) h += '<div class="addrow"><label class="hint" for="addtopic">Añadir un tema:</label><select id="addtopic"><option value="">Elige…</option>' + resto.map(function(tp){ return '<option value="' + esc(tp.id) + '">' + esc(tp.label) + ' (' + esc(secLabel(tp.section)) + ')</option>'; }).join("") + '</select></div>';
     if (S.profile.b.length) h += '<h2>Descartado</h2><ul class="list">' + S.profile.b.map(function(c){ return '<li><span>' + esc(cap(blockLabel(c))) + '</span><button type="button" class="linkbtn" data-unblock="' + esc(c) + '">Recuperar</button></li>'; }).join("") + '</ul>';
     if (syncOn()){
       h += '<h2>Tu código de lector</h2><div class="box">';
@@ -758,6 +788,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (t.closest("[data-ban-cancel]")){ S.banOpen = null; render(); return; }
     if ((el = t.closest("[data-block]"))){ block(el.getAttribute("data-item"), el.getAttribute("data-block")); return; }
     if ((el = t.closest("[data-unblock]"))){ unblock(el.getAttribute("data-unblock")); return; }
+    if ((el = t.closest("[data-lvl]"))){ var y = window.scrollY; setNivel(el.getAttribute("data-lvl"), Number(el.getAttribute("data-i"))); window.scrollTo(0, y); return; }
     if ((el = t.closest("[data-vote]"))){ ev.preventDefault(); vote(el.getAttribute("data-item"), Number(el.getAttribute("data-vote"))); return; }
     if ((el = t.closest("[data-fuente]"))){ signal(el.getAttribute("data-fuente"), "f"); }
     if ((el = t.closest("[data-section]"))){ S.section = el.getAttribute("data-section"); render(); return; }
@@ -807,6 +838,7 @@ footer a{font-weight:600; color:var(--ink)}
   document.addEventListener("keydown", function(ev){ if (ev.key === "Enter" && ev.target && ev.target.id === "codein"){ ev.preventDefault(); linkCode(ev.target.value); } });
   document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible" && SY.code && !SY.dirty) pull(); });
   document.addEventListener("change", function(ev){
+    if (ev.target && ev.target.id === "addtopic" && ev.target.value){ var y = window.scrollY; setNivel("k." + ev.target.value, 3); window.scrollTo(0, y); return; }
     if (ev.target && ev.target.id === "edition"){
       var id = ev.target.value; S.section = "Todas"; S.showAll = false;
       loadEdition(id).then(function(){ S.edId = id; render(); window.scrollTo(0, 0); }, function(){ toast("No he podido cargar esa edición"); });
