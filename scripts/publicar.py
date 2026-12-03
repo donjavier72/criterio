@@ -1,0 +1,127 @@
+#!/usr/bin/env python3
+"""Valida una edición de Criterio y la publica en ediciones/.
+
+Uso: python3 scripts/publicar.py ruta/a/edicion.json
+
+- Comprueba el formato contra taxonomia.json.
+- Exige al menos 2 fuentes https de dominios distintos por noticia.
+- Copia la edición a ediciones/<id>.json, actualiza ediciones/index.json
+  y borra las ediciones que quedan fuera de las MAX_EDICIONES más recientes.
+Sale con código 1 y la lista de errores si algo no cuadra.
+"""
+import json
+import re
+import sys
+from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlparse
+
+ROOT = Path(__file__).resolve().parent.parent
+EDICIONES = ROOT / "ediciones"
+MAX_EDICIONES = 14
+ID_RE = re.compile(r"^[a-z0-9-]+$")
+
+
+def dominio(url):
+    host = (urlparse(url).hostname or "").lower()
+    partes = host.split(".")
+    return ".".join(partes[-2:]) if len(partes) >= 2 else host
+
+
+def validar(ed, tax):
+    errores = []
+    secciones = {s["id"] for s in tax["sections"]}
+    temas = {t["id"] for t in tax["topics"]}
+    for campo in ("id", "date", "slot", "label", "createdAt", "intro", "items"):
+        if campo not in ed:
+            errores.append(f"Falta el campo de edición «{campo}»")
+    if errores:
+        return errores
+    if not ID_RE.match(ed["id"]):
+        errores.append("El id de la edición solo admite minúsculas, números y guiones")
+    if ed["slot"] not in ("manana", "tarde", "especial"):
+        errores.append("slot debe ser manana, tarde o especial")
+    try:
+        datetime.fromisoformat(ed["createdAt"].replace("Z", "+00:00"))
+    except Exception:
+        errores.append("createdAt no es una fecha ISO válida")
+    items = ed["items"]
+    if not isinstance(items, list) or not (15 <= len(items) <= 40):
+        errores.append(f"La edición debe tener entre 15 y 40 noticias (tiene {len(items) if isinstance(items, list) else '?'})")
+        if not isinstance(items, list):
+            return errores
+    vistos = set()
+    for n, it in enumerate(items, 1):
+        p = f"Noticia {n} ({it.get('id', 'sin id')})"
+        for campo in ("id", "section", "tags", "title", "summary", "body", "keyPoints", "sources", "scope", "importance"):
+            if campo not in it:
+                errores.append(f"{p}: falta «{campo}»")
+        if any(c not in it for c in ("id", "section", "tags", "sources", "body")):
+            continue
+        if not ID_RE.match(str(it["id"])):
+            errores.append(f"{p}: id con caracteres no válidos")
+        if it["id"] in vistos:
+            errores.append(f"{p}: id repetido")
+        vistos.add(it["id"])
+        if it["section"] not in secciones:
+            errores.append(f"{p}: sección desconocida «{it['section']}»")
+        if not isinstance(it["tags"], list) or not it["tags"]:
+            errores.append(f"{p}: tags debe ser una lista no vacía")
+        else:
+            for t in it["tags"]:
+                if t not in temas:
+                    errores.append(f"{p}: tema desconocido «{t}» (usa solo los de taxonomia.json)")
+        if it.get("scope") not in ("espana", "internacional", "madrid"):
+            errores.append(f"{p}: scope debe ser espana, internacional o madrid")
+        if not isinstance(it.get("importance"), int) or not 1 <= it["importance"] <= 5:
+            errores.append(f"{p}: importance debe ser un entero de 1 a 5")
+        if not isinstance(it["body"], list) or not (2 <= len(it["body"]) <= 6):
+            errores.append(f"{p}: body debe tener entre 2 y 6 párrafos")
+        fuentes = it["sources"] if isinstance(it["sources"], list) else []
+        urls = [s.get("url", "") for s in fuentes if isinstance(s, dict)]
+        if any(not u.startswith("https://") for u in urls):
+            errores.append(f"{p}: todas las fuentes deben ser URL https")
+        if len({dominio(u) for u in urls if u}) < 2:
+            errores.append(f"{p}: necesita al menos 2 fuentes de medios distintos")
+        if len(str(it.get("title", ""))) > 140:
+            errores.append(f"{p}: título demasiado largo")
+    return errores
+
+
+def main():
+    if len(sys.argv) != 2:
+        print(__doc__)
+        sys.exit(2)
+    tax = json.loads((ROOT / "taxonomia.json").read_text(encoding="utf-8"))
+    ed = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    errores = validar(ed, tax)
+    if errores:
+        print("NO PUBLICADA. Errores:")
+        for e in errores:
+            print(" -", e)
+        sys.exit(1)
+
+    EDICIONES.mkdir(exist_ok=True)
+    destino = EDICIONES / f"{ed['id']}.json"
+    destino.write_text(json.dumps(ed, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+    idx_path = EDICIONES / "index.json"
+    idx = {"editions": []}
+    if idx_path.exists():
+        idx = json.loads(idx_path.read_text(encoding="utf-8"))
+    lista = [e for e in idx.get("editions", []) if e["id"] != ed["id"]]
+    lista.append({"id": ed["id"], "label": ed["label"], "createdAt": ed["createdAt"],
+                  "file": f"ediciones/{ed['id']}.json", "count": len(ed["items"])})
+    lista.sort(key=lambda e: e["createdAt"], reverse=True)
+    conservar, sobran = lista[:MAX_EDICIONES], lista[MAX_EDICIONES:]
+    for e in sobran:
+        f = ROOT / e["file"]
+        if f.exists():
+            f.unlink()
+    idx = {"updatedAt": ed["createdAt"], "editions": conservar}
+    idx_path.write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"Publicada {ed['id']}: {len(ed['items'])} noticias. Ediciones guardadas: {len(conservar)}. Borradas: {len(sobran)}.")
+
+
+if __name__ == "__main__":
+    main()

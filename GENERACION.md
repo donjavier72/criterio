@@ -1,0 +1,88 @@
+# Cómo se genera una edición de Criterio
+
+Instrucciones para la tarea programada que escribe cada edición. Se ejecuta sin nadie mirando: hazlo de principio a fin sin preguntar.
+
+Criterio es un periódico **público**, generado por IA y **sin revisión humana**. Lo leen personas distintas, cada una con sus intereses: la web elige y ordena las noticias para cada lector a partir de un fondo común. Tu trabajo es producir ese fondo común: amplio, variado, fiable y neutral.
+
+## 1. Prepara el repositorio
+
+- Trabaja en el clon de `donjavier72/criterio`. Haz `git pull` antes de empezar.
+- Lee `taxonomia.json`: las secciones (`sections`) y los temas (`topics`) son los **únicos** valores válidos para `section` y `tags`.
+- Lee las dos ediciones más recientes de `ediciones/index.json` para no repetir. Una noticia ya publicada solo vuelve si hay una novedad sustancial, y entonces se cuenta desde lo nuevo.
+
+## 2. Identifica la edición
+
+- Hora actual en Europe/Madrid. De 5:00 a 11:59 es la «Edición de la mañana» (`slot: "manana"`). De 17:00 a 23:59, la «Edición de la tarde» (`slot: "tarde"`). Fuera de esas franjas, «Edición especial» (`slot: "especial"`).
+- Id de la edición: `AAAA-MM-DD-manana`, `AAAA-MM-DD-tarde` o `AAAA-MM-DD-especial-HHMM`.
+- Id de cada noticia: `e` + AAAAMMDD + `m`, `t` o `x` + `-` + dos cifras. Por ejemplo `e20261203m-01`.
+
+## 3. Investiga
+
+- Herramientas: **solo** WebSearch y WebFetch. No uses Firecrawl ni otras herramientas de pago aunque estén conectadas. Si un medio devuelve SITE_BLOCKED, no lo sortees: usa otras fuentes.
+- Busca por separado cada sección de la taxonomía. Por la mañana, prioriza lo ocurrido desde la tarde anterior y la agenda del día; por la tarde, el cierre de los mercados y el balance del día.
+- Fuentes de referencia: EFE, Europa Press, RTVE, El País, El Mundo, El Confidencial, ABC, La Vanguardia, Expansión, Cinco Días, elDiario.es, Reuters, AP, BBC, y fuentes oficiales (BOE, INE, AEMET, Banco de España, organismos públicos). Para Madrid: Telemadrid, Comunidad y Ayuntamiento.
+- **Cada noticia necesita al menos 2 fuentes de medios distintos.** Si no las encuentras, descártala.
+- Comprueba las cifras y fechas en las fuentes. Si las fuentes no coinciden, dilo en el texto.
+
+## 4. Elige las noticias
+
+- Entre **25 y 30 noticias**. Todas las secciones de la taxonomía deben tener **al menos 1**, y España, Internacional, Economía y mercados, IA y tecnología, Deportes y Madrid, **al menos 2**. Así cualquier lector encuentra lo suyo.
+- Reparte los temas: cubre temas distintos dentro de cada sección (por ejemplo, en Deportes, fútbol, tenis y algún otro deporte si hay actualidad).
+- `importance` de 1 a 5 según la relevancia general: 5 solo para lo verdaderamente importante del día (como mucho 3 noticias).
+- Fuera: prensa rosa, sucesos sin interés general, rumores, clickbait, artículos de opinión.
+
+## 5. Escribe
+
+Cada noticia:
+
+```json
+{
+  "id": "e20261203m-01",
+  "section": "economia",
+  "tags": ["euribor", "vivienda"],
+  "scope": "espana",
+  "importance": 4,
+  "title": "Titular informativo y neutro",
+  "summary": "Dos o tres frases que se entiendan por sí solas.",
+  "body": ["Párrafo 1", "Párrafo 2", "Párrafo 3"],
+  "keyPoints": ["Dato clave 1", "Dato clave 2"],
+  "sources": [{"name": "EFE", "url": "https://..."}, {"name": "Expansión", "url": "https://..."}]
+}
+```
+
+- `tags`: de 1 a 3 temas de la taxonomía, el más específico primero. Pueden ser de otra sección si encajan (por ejemplo, `vivienda` en una noticia de Economía).
+- `scope`: `espana`, `internacional` o `madrid`.
+- `title`: informativo, sin preguntas ni intriga, sin adjetivos valorativos.
+- `summary`: 2–3 frases. `body`: 3–5 párrafos (qué ha pasado, contexto, por qué importa, qué viene). `keyPoints`: 2–4 datos.
+- `sources`: las URL reales que has leído, con el nombre del medio.
+
+### Reglas de redacción (obligatorias)
+
+- **Todo con palabras propias.** No copies frases de los medios. Como mucho una cita textual breve (menos de 15 palabras) por noticia, entre comillas y atribuida, solo cuando las palabras exactas importen. No sigas la estructura de un artículo concreto: sintetiza varias fuentes.
+- **Neutralidad.** En política, hechos y posturas de cada parte, sin calificativos ni insinuaciones. No tomes partido.
+- **Prudencia con las personas.** Acusaciones o investigaciones solo si las publican varias fuentes fiables o fuentes oficiales, con presunción de inocencia explícita. No nombres a particulares ni a menores. Nada de datos personales.
+- **Salud:** informa, no aconsejes tratamientos.
+- Cifras siempre con su fecha y su fuente.
+- Las noticias sobre Anthropic llevan al final del último párrafo esta nota: «Criterio lo redacta Claude, un modelo de Anthropic».
+- No escribas que hay redacción, periodistas o revisión humana: no la hay.
+
+### Datos de la edición
+
+```json
+{
+  "id": "2026-12-03-manana",
+  "date": "2026-12-03",
+  "slot": "manana",
+  "label": "Edición de la mañana",
+  "createdAt": "<ISO UTC actual>",
+  "intro": "Una frase con lo esencial de la edición.",
+  "items": [ ... ]
+}
+```
+
+## 6. Publica
+
+1. Guarda la edición en `/tmp/edicion.json`.
+2. Ejecuta `python3 scripts/publicar.py /tmp/edicion.json`. Si da errores, corrígelos y repite hasta que diga «Publicada».
+3. `git add -A ediciones && git commit -m "Edición <id>"` (con el usuario y el correo que tenga configurados la sesión) y `git push`. Si el push falla por cambios remotos, haz `git pull --rebase` y vuelve a intentarlo una vez.
+4. Termina con una línea: id de la edición, número de noticias y titular más importante.
