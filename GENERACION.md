@@ -32,6 +32,7 @@ Criterio es un periódico **público**, generado por IA y **sin revisión humana
 - Entre **25 y 30 noticias**. Todas las secciones de la taxonomía deben tener **al menos 1**, y España, Internacional, Economía y mercados, IA y tecnología, Deportes y Madrid, **al menos 2**. Así cualquier lector encuentra lo suyo.
 - Reparte los temas: cubre temas distintos dentro de cada sección (por ejemplo, en Deportes, fútbol, tenis y algún otro deporte si hay actualidad).
 - `importance` de 1 a 5 según la relevancia general: 5 solo para lo verdaderamente importante del día (como mucho 3 noticias).
+- **Motor:** novedades de coches (sobre todo eléctricos e híbridos), motos y motos eléctricas, y precios, ofertas y ayudas (por ejemplo, el Plan MOVES o rebajas relevantes de las marcas). Cuenta la oferta como información para el lector, con su precio y condiciones y su fecha, nunca como anuncio ni con enlaces de afiliados.
 - Fuera: prensa rosa, sucesos sin interés general, rumores, clickbait, artículos de opinión.
 
 ## 5. Escribe
