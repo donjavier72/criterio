@@ -38,3 +38,7 @@ El enlace «Sugerir una mejora» del pie de la web envía el texto (y un correo 
 - Se conservan las 15 últimas versiones de cada perfil, que el lector puede recuperar desde «Tu perfil».
 - Los perfiles sin uso en 12 meses se borran.
 - No se guardan nombres, correos ni IP.
+
+## Despliegue
+
+El Worker `criterio-sync` se despliega solo desde la carpeta `servidor/` con cada cambio en `main` (Workers Builds).
