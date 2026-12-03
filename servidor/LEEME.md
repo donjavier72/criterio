@@ -14,6 +14,12 @@ PHP 7.2 o superior con la extensión PDO SQLite (la tienen casi todos los alojam
 4. En `index.html`, pon esa dirección en `SYNC_URL`.
 5. Si sirves la web desde un dominio propio, añádelo a `$ORIGENES` en `sync.php`.
 
+## Sugerencias de los lectores
+
+El enlace «Sugerir una mejora» del pie de la web envía el texto (y un correo opcional del lector) a `sync.php?accion=opinion`. Cada sugerencia se guarda en el SQLite y, si rellenas `$CORREO_OPINIONES`, te llega por email con la función `mail()` del hosting. Si el hosting exige que el remitente sea un buzón de tu dominio, rellena también `$REMITENTE`. Con `$CLAVE_LECTURA` puedes verlas todas en `sync.php?accion=opiniones&clave=TU_CLAVE`.
+
+**No subas a este repositorio público la versión con tu correo y tu clave**: rellénalos solo en la copia que subes al hosting.
+
 ## Protecciones
 
 - Códigos sin caracteres confusos (sin 0, 1, I, L ni O), asignados por el servidor, sin repetir.

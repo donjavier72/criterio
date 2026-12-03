@@ -28,7 +28,11 @@ $ALFABETO = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; // sin 0, 1, I, L, O
 $MAX_BYTES = 40000;
 $VERSIONES_GUARDADAS = 15;
 $DIAS_CADUCIDAD = 365;
-$LIMITES = array('total' => 600, 'fallos' => 30, 'altas' => 20); // por hora y conexión
+$LIMITES = array('total' => 600, 'fallos' => 30, 'altas' => 20, 'opiniones' => 5); // por hora y conexión
+// Sugerencias de los lectores: se guardan siempre y, si pones un correo aquí, te llega cada una por email.
+$CORREO_OPINIONES = '';                 // p. ej. 'tu@correo.es'
+$REMITENTE = '';                        // opcional: un buzón de tu dominio, p. ej. 'criterio@tudominio.es'
+$CLAVE_LECTURA = '';                    // opcional: si la rellenas, ves las sugerencias en sync.php?accion=opiniones&clave=…
 
 // ---------- Utilidades ----------
 function responder($codigoHttp, $datos) {
@@ -82,6 +86,7 @@ try {
   $db->exec('CREATE TABLE IF NOT EXISTS versiones (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL, rev INTEGER NOT NULL, datos TEXT NOT NULL, guardado INTEGER NOT NULL)');
   $db->exec('CREATE INDEX IF NOT EXISTS ix_versiones ON versiones (codigo, rev)');
   $db->exec('CREATE TABLE IF NOT EXISTS limites (clave TEXT PRIMARY KEY, n INTEGER NOT NULL, ventana INTEGER NOT NULL)');
+  $db->exec('CREATE TABLE IF NOT EXISTS opiniones (id INTEGER PRIMARY KEY AUTOINCREMENT, mensaje TEXT NOT NULL, contacto TEXT, pagina TEXT, recibido INTEGER NOT NULL)');
 } catch (Exception $e) {
   responder(500, array('error' => 'sin_base_de_datos'));
 }
@@ -207,6 +212,40 @@ if ($accion === 'restaurar' && $_SERVER['REQUEST_METHOD'] === 'POST') {
   guardarVersion($db, $codigo, $rev, $json, $VERSIONES_GUARDADAS);
   $db->commit();
   responder(200, array('rev' => $rev, 'datos' => json_decode($json)));
+}
+
+if ($accion === 'opinion' && $_SERVER['REQUEST_METHOD'] === 'POST') {
+  contar($db, $sal, $ip, $ventana, 'opiniones', $LIMITES['opiniones']);
+  $c = cuerpo(8000);
+  if (!empty($c['web'])) responder(200, array('ok' => true)); // campo trampa para robots
+  $msg = trim(isset($c['mensaje']) ? (string)$c['mensaje'] : '');
+  $contacto = trim(isset($c['contacto']) ? (string)$c['contacto'] : '');
+  $pagina = isset($c['pagina']) ? substr(preg_replace('/[^\w\/#=.-]/u', '', (string)$c['pagina']), 0, 80) : '';
+  if (mb_strlen($msg) < 3 || mb_strlen($msg) > 2000) responder(400, array('error' => 'mensaje_invalido'));
+  if ($contacto !== '' && (!filter_var($contacto, FILTER_VALIDATE_EMAIL) || strlen($contacto) > 120)) responder(400, array('error' => 'correo_invalido'));
+  $db->prepare('INSERT INTO opiniones (mensaje, contacto, pagina, recibido) VALUES (?, ?, ?, ?)')->execute(array($msg, $contacto, $pagina, time()));
+  if ($CORREO_OPINIONES !== '' && function_exists('mail')) {
+    $asunto = '=?UTF-8?B?' . base64_encode('Criterio · nueva sugerencia') . '?=';
+    $texto = $msg . "\n\n---\nContacto: " . ($contacto !== '' ? $contacto : '(anónimo)') . "\nPágina: " . $pagina . "\nFecha: " . date('Y-m-d H:i');
+    $cab = "MIME-Version: 1.0\r\nContent-Type: text/plain; charset=UTF-8\r\nContent-Transfer-Encoding: 8bit\r\n";
+    if ($REMITENTE !== '') $cab .= 'From: Criterio <' . $REMITENTE . ">\r\n";
+    if ($contacto !== '') $cab .= 'Reply-To: ' . $contacto . "\r\n";
+    @mail($CORREO_OPINIONES, $asunto, $texto, $cab);
+  }
+  responder(200, array('ok' => true));
+}
+
+if ($accion === 'opiniones') {
+  $clave = isset($_GET['clave']) ? (string)$_GET['clave'] : '';
+  if ($CLAVE_LECTURA === '' || !hash_equals($CLAVE_LECTURA, $clave)) responder(403, array('error' => 'no_autorizado'));
+  $st = $db->query('SELECT id, mensaje, contacto, pagina, recibido FROM opiniones ORDER BY id DESC LIMIT 200');
+  $filas = $st->fetchAll(PDO::FETCH_ASSOC);
+  header('Content-Type: text/html; charset=utf-8'); header('Cache-Control: no-store'); header('X-Robots-Tag: noindex');
+  echo '<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>Sugerencias · Criterio</title><body style="font-family:system-ui;max-width:720px;margin:24px auto;padding:0 16px"><h1>Sugerencias (' . count($filas) . ')</h1>';
+  foreach ($filas as $f) {
+    echo '<div style="border-top:1px solid #ccc;padding:12px 0"><small>' . date('d/m/Y H:i', (int)$f['recibido']) . ' · ' . htmlspecialchars($f['contacto'] !== '' ? $f['contacto'] : 'anónimo') . ' · ' . htmlspecialchars($f['pagina']) . '</small><p style="white-space:pre-wrap">' . htmlspecialchars($f['mensaje']) . '</p></div>';
+  }
+  exit;
 }
 
 if ($accion === 'borrar' && $_SERVER['REQUEST_METHOD'] === 'POST') {

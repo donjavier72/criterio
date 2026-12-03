@@ -189,7 +189,7 @@ footer a{font-weight:600; color:var(--ink)}
   <main id="main"><div class="state">Preparando tu periódico…</div></main>
   <footer>
     <span>Criterio no tiene redacción: cada texto lo escribe una IA (Claude, de Anthropic) a partir de varias fuentes públicas que se citan en cada noticia.</span>
-    <nav><a href="#perfil">Tu perfil y tus datos</a><a href="#acerca">Acerca de Criterio y aviso legal</a><a href="#privacidad">Privacidad</a></nav>
+    <nav><a href="#perfil">Tu perfil y tus datos</a><a href="#" data-feedback="1" id="fblink" hidden>Sugerir una mejora</a><a href="#acerca">Acerca de Criterio y aviso legal</a><a href="#privacidad">Privacidad</a></nav>
   </footer>
 </div>
 <div id="dialog"></div>
@@ -315,6 +315,26 @@ footer a{font-weight:600; color:var(--ink)}
     $("#dialog").innerHTML = '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="box"><h2 id="dlg-t">Enlazar con el código ' + esc(code) + '</h2>' +
       '<p class="hint">Este navegador ya tiene su propio perfil. ¿Qué hago con él?</p>' +
       '<div class="row"><button class="btn" data-apply="replace">Usar solo el del código</button><button class="btn ghost" data-apply="merge">Combinar los dos</button><button class="linkbtn" data-apply="cancel">Cancelar</button></div></div></div>';
+  }
+  function feedbackDialog(){
+    $("#dialog").innerHTML = '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="fb-t"><div class="box"><h2 id="fb-t">¿Qué mejorarías?</h2>' +
+      '<label class="hint" for="fbmsg">Ideas, errores en una noticia, temas que echas de menos… Todo ayuda.</label>' +
+      '<textarea class="code" id="fbmsg" maxlength="2000" style="font-family:inherit; font-size:15px; min-height:120px"></textarea>' +
+      '<label class="hint" for="fbmail">Tu correo, solo si quieres respuesta (opcional)</label><input id="fbmail" type="email" maxlength="120" autocomplete="email" style="padding:9px 10px; border:1px solid var(--rule); border-radius:6px; background:var(--paper)">' +
+      '<input id="fbweb" tabindex="-1" autocomplete="off" aria-hidden="true" style="position:absolute; left:-9999px">' +
+      '<div class="row"><button class="btn" data-fbsend="1">Enviar</button><button class="linkbtn" data-fbclose="1">Cancelar</button></div></div></div>';
+    setTimeout(function(){ var m = $("#fbmsg"); if (m) m.focus(); }, 0);
+  }
+  async function sendFeedback(){
+    var msg = ($("#fbmsg").value || "").trim(), mail = ($("#fbmail").value || "").trim();
+    if (msg.length < 3){ toast("Escribe tu sugerencia antes de enviarla"); return; }
+    try {
+      var res = await api("opinion", null, { mensaje:msg, contacto:mail, web:$("#fbweb").value, pagina:location.hash || "#" });
+      if (res.status === 200){ $("#dialog").innerHTML = ""; toast("¡Gracias! Sugerencia enviada"); }
+      else if (res.status === 429) toast("Has enviado muchas sugerencias seguidas. Prueba más tarde.");
+      else if (res.data && res.data.error === "correo_invalido") toast("Revisa el correo: no parece válido");
+      else toast("No se ha podido enviar. Prueba otra vez.");
+    } catch(e){ toast("Sin conexión: no se ha podido enviar"); }
   }
   function renderChip(){
     var el = $("#codechip"); if (!el) return;
@@ -621,7 +641,8 @@ footer a{font-weight:600; color:var(--ink)}
       '<p class="lead-p">Criterio no tiene cuentas de usuario, no pide nombre ni correo, y no usa cookies ni herramientas de analítica o publicidad.</p>' +
       '<h2>Qué se guarda y dónde</h2><p>Tus respuestas al test, tus puntuaciones y tus descartes se guardan en el almacenamiento local de tu navegador (localStorage).</p>' +
       (syncOn() ? '<p>Para que puedas usar Criterio en varios dispositivos, esas mismas preferencias de lectura se guardan también en un servidor propio del proyecto, asociadas a un código de lector de 4 caracteres generado al azar. Ese código no está vinculado a ningún dato personal: no se guarda tu nombre, tu correo ni tu dirección IP. Para evitar abusos, el servidor cuenta las peticiones por conexión durante una hora usando un resumen irreversible de la IP, que se borra a las dos horas. Se conservan las últimas versiones de cada perfil para poder deshacer cambios. Los perfiles sin uso durante 12 meses se eliminan.</p>' +
-        '<p>Quien conozca tu código puede ver y modificar tus preferencias de lectura, así que no lo publiques. Puedes desenlazar un navegador o borrar tu perfil del servidor cuando quieras desde «Tu perfil».</p>'
+        '<p>Quien conozca tu código puede ver y modificar tus preferencias de lectura, así que no lo publiques. Puedes desenlazar un navegador o borrar tu perfil del servidor cuando quieras desde «Tu perfil».</p>' +
+        '<h2>Sugerencias</h2><p>Si envías una sugerencia, se guarda su texto y, solo si lo escribes, tu correo, con el único fin de leerla y, si lo pides, responderte. Puedes pedir que se borre escribiendo a través de las incidencias del proyecto en GitHub.</p>'
         : '<p>No se envían a ningún servidor. Puedes borrarlos cuando quieras desde «Tu perfil» o borrando los datos del sitio en tu navegador.</p>') +
       '<h2>Alojamiento</h2><p>El sitio se sirve desde GitHub Pages (GitHub, Inc.), que puede registrar datos técnicos como tu dirección IP por motivos de seguridad y funcionamiento. Consulta la <a href="https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">declaración de privacidad de GitHub</a>. Las tipografías se sirven desde este mismo sitio: no se hacen peticiones a terceros al cargar la página.</p>' +
       '<h2>Enlaces externos</h2><p>Al abrir una fuente sales de Criterio y se aplica la política de privacidad de ese medio.</p></section>';
@@ -663,6 +684,9 @@ footer a{font-weight:600; color:var(--ink)}
       (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function(){ toast("Enlace copiado"); }, function(){ window.prompt("Copia este enlace:", link); });
       return;
     }
+    if (t.closest("[data-feedback]")){ ev.preventDefault(); feedbackDialog(); return; }
+    if (t.closest("[data-fbclose]")){ $("#dialog").innerHTML = ""; return; }
+    if (t.closest("[data-fbsend]")){ sendFeedback(); return; }
     if (t.closest("[data-link]")){ linkCode(($("#codein") || {}).value); return; }
     if ((el = t.closest("[data-apply]"))){
       var mode = el.getAttribute("data-apply"), fn = S.pendingApply; $("#dialog").innerHTML = ""; S.pendingApply = null;
@@ -737,6 +761,7 @@ footer a{font-weight:600; color:var(--ink)}
     } catch(e){ S.status = "error"; }
     var sy = load(KEY_S); if (sy){ SY.code = sy.code || null; SY.rev = sy.rev || 0; SY.dirty = !!sy.dirty; }
     renderChip();
+    if (syncOn()) $("#fblink").hidden = false;
     if (location.hash.indexOf("#p=") === 0) handleImportHash();
     else if (location.hash.indexOf("#c=") === 0){ var cc = location.hash.slice(3); history.replaceState(null, "", location.pathname + location.search); render(); linkCode(cc); }
     else render();
