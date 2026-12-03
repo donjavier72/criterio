@@ -20,8 +20,7 @@
   ],
   "neutros": [
    "telemadrid.es",
-   "euronews.com",
-   "aljazeera.com"
+   "euronews.com"
   ]
  },
  "funcionan": {
@@ -61,7 +60,6 @@
    "libertaddigital.com"
   ],
   "internacional": [
-   "aljazeera.com",
    "euronews.com",
    "scmp.com",
    "techcrunch.com"
@@ -100,7 +98,15 @@
   "cope.es",
   "theguardian.com",
   "theverge.com",
-  "rfebm.com"
+  "rfebm.com",
+  "cnn.com (portada antigua en caché; artículos: robots)",
+  "cnnespanol.cnn.com (portada antigua; artículos con error)",
+  "npr.org (portada sí; artículos: robots)",
+  "nbcnews.com (portada antigua; artículos: robots)",
+  "france24.com",
+  "dw.com",
+  "lemonde.fr",
+  "ondacero.es"
  ],
  "por_probar": [
   "elcorreo.com",
@@ -109,8 +115,8 @@
   "bolsasymercados.es",
   "poderjudicial.es",
   "newtral.es",
-  "france24.com/es",
-  "dw.com/es"
+  "abcnews.go.com (redirige a abcnews.com)",
+  "esradio.fm (robots.txt inaccesible)"
  ],
  "lineas_editoriales": {
   "progresista": [
