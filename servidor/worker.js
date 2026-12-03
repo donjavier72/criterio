@@ -1,8 +1,9 @@
 /**
  * Criterio · sincronización anónima de perfiles con código de lector (Cloudflare Worker + D1).
- * Misma API que servidor/sync.php. Requiere un enlace D1 llamado DB.
- * Variables opcionales: ORIGENES (orígenes permitidos, separados por comas) y NTFY_TEMA (avisos de sugerencias).
- * Las sugerencias se leen en la consola de D1: SELECT * FROM opiniones ORDER BY id DESC
+ * Se despliega solo desde este repositorio (Workers Builds, carpeta servidor/).
+ * Enlace D1: DB. Variables en el panel de Cloudflare: TELEGRAM_TOKEN (secreto) y TELEGRAM_CHAT
+ * para avisar de cada sugerencia; ORIGENES opcional. Las sugerencias se leen en la consola de D1:
+ * SELECT * FROM opiniones ORDER BY id DESC
  */
 const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; 
 const LONGITUD = 4;
@@ -180,13 +181,12 @@ if (msg.length < 3 || msg.length > 2000) fallar(400, "mensaje_invalido");
 const at = contacto.indexOf("@");
 if (contacto && (contacto.length > 120 || at < 1 || contacto.includes(" ") || contacto.lastIndexOf(".") < at + 2)) fallar(400, "correo_invalido");
 await db.prepare("INSERT INTO opiniones (mensaje, contacto, pagina, recibido) VALUES (?, ?, ?, ?)").bind(msg, contacto, pagina, ahora()).run();
-const tema = env.NTFY_TEMA; // tema de ntfy.sh (en el despliegue real está configurado)
-if (tema) {
+if (env.TELEGRAM_TOKEN && env.TELEGRAM_CHAT) {
 try {
-await fetch("https://ntfy.sh/" + encodeURIComponent(tema), {
+await fetch("https://api.telegram.org/bot" + env.TELEGRAM_TOKEN + "/sendMessage", {
 method: "POST",
-headers: { "Title": "Criterio: nueva sugerencia", "Tags": "newspaper" },
-body: msg + String.fromCharCode(10, 10) + (contacto ? "Contacto: " + contacto : "Anónima") + (pagina ? " · " + pagina : "")
+headers: { "Content-Type": "application/json" },
+body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: "Criterio: nueva sugerencia" + String.fromCharCode(10, 10) + msg + String.fromCharCode(10, 10) + (contacto ? "Contacto: " + contacto : "Anónima") + (pagina ? " · " + pagina : "") })
 });
 } catch (e) {}
 }

@@ -1,0 +1,11 @@
+name = "criterio-sync"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+# Conserva las variables y secretos definidos en el panel de Cloudflare
+keep_vars = true
+
+[[d1_databases]]
+binding = "DB"
+database_name = "criterio"
+database_id = "d8c104ab-a483-4375-bc0a-88a902d7a6a6"
