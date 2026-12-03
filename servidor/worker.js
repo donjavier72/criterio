@@ -1,15 +1,10 @@
 /**
  * Criterio · sincronización anónima de perfiles con código de lector (Cloudflare Worker + D1).
  * Misma API que servidor/sync.php. Requiere un enlace D1 llamado DB.
- *
- * Configuración (variables del Worker, no secretas):
- *   ORIGENES   orígenes permitidos separados por comas (por defecto https://donjavier72.github.io)
- *   NTFY_TEMA  tema de ntfy.sh al que llegan las sugerencias (opcional)
- *
- * Las sugerencias se guardan en la tabla `opiniones` (se leen desde la consola de D1)
- * y, si hay NTFY_TEMA, llegan como notificación al móvil.
+ * Variables opcionales: ORIGENES (orígenes permitidos, separados por comas) y NTFY_TEMA (avisos de sugerencias).
+ * Las sugerencias se leen en la consola de D1: SELECT * FROM opiniones ORDER BY id DESC
  */
-const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; // sin 0, 1, I, L, O
+const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; 
 const LONGITUD = 4;
 const MAX_BYTES = 40000;
 const VERSIONES = 15;
@@ -18,12 +13,12 @@ const LIMITES = { total: 600, fallos: 30, altas: 20, opiniones: 5 }; // por hora
 const PATRON = /^[2-9A-HJKMNP-Z]{4,6}$/;
 
 const ESQUEMA = [
-  "CREATE TABLE IF NOT EXISTS perfiles (codigo TEXT PRIMARY KEY, datos TEXT NOT NULL, rev INTEGER NOT NULL, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL, accedido INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS versiones (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL, rev INTEGER NOT NULL, datos TEXT NOT NULL, guardado INTEGER NOT NULL)",
-  "CREATE INDEX IF NOT EXISTS ix_versiones ON versiones (codigo, rev)",
-  "CREATE TABLE IF NOT EXISTS limites (clave TEXT PRIMARY KEY, n INTEGER NOT NULL, ventana INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS opiniones (id INTEGER PRIMARY KEY AUTOINCREMENT, mensaje TEXT NOT NULL, contacto TEXT, pagina TEXT, recibido INTEGER NOT NULL)",
-  "CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)"
+"CREATE TABLE IF NOT EXISTS perfiles (codigo TEXT PRIMARY KEY, datos TEXT NOT NULL, rev INTEGER NOT NULL, creado INTEGER NOT NULL, actualizado INTEGER NOT NULL, accedido INTEGER NOT NULL)",
+"CREATE TABLE IF NOT EXISTS versiones (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL, rev INTEGER NOT NULL, datos TEXT NOT NULL, guardado INTEGER NOT NULL)",
+"CREATE INDEX IF NOT EXISTS ix_versiones ON versiones (codigo, rev)",
+"CREATE TABLE IF NOT EXISTS limites (clave TEXT PRIMARY KEY, n INTEGER NOT NULL, ventana INTEGER NOT NULL)",
+"CREATE TABLE IF NOT EXISTS opiniones (id INTEGER PRIMARY KEY AUTOINCREMENT, mensaje TEXT NOT NULL, contacto TEXT, pagina TEXT, recibido INTEGER NOT NULL)",
+"CREATE TABLE IF NOT EXISTS ajustes (clave TEXT PRIMARY KEY, valor TEXT NOT NULL)"
 ];
 let esquemaListo = false;
 
@@ -32,176 +27,179 @@ const fallar = (status, error, extra) => { throw new Respuesta(status, Object.as
 const ahora = () => Math.floor(Date.now() / 1000);
 
 async function sha256(t) {
-  const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
-  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
+const b = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(t));
+return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, "0")).join("");
 }
 async function cuerpo(req, max) {
-  const raw = await req.text();
-  if (raw.length > max) fallar(413, "demasiado_grande");
-  try { const j = JSON.parse(raw); if (j && typeof j === "object" && !Array.isArray(j)) return j; } catch (e) {}
-  fallar(400, "json_invalido");
+const raw = await req.text();
+if (raw.length > max) fallar(413, "demasiado_grande");
+try { const j = JSON.parse(raw); if (j && typeof j === "object" && !Array.isArray(j)) return j; } catch (e) {}
+fallar(400, "json_invalido");
 }
 function datosValidos(d) {
-  return d && typeof d === "object" && d.p && typeof d.p === "object" && d.p.v === 1 &&
-    d.p.t && Array.isArray(d.p.t.s) && (d.r === undefined || (typeof d.r === "object" && !Array.isArray(d.r)));
+return d && typeof d === "object" && d.p && typeof d.p === "object" && d.p.v === 1 &&
+d.p.t && Array.isArray(d.p.t.s) && (d.r === undefined || (typeof d.r === "object" && !Array.isArray(d.r)));
 }
 
 export default {
-  async fetch(req, env, ctx) {
-    const origenes = (env.ORIGENES || "https://donjavier72.github.io").split(",").map((s) => s.trim());
-    const origen = req.headers.get("Origin") || "";
-    const cors = {};
-    if (origenes.includes(origen)) {
-      Object.assign(cors, { "Access-Control-Allow-Origin": origen, "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400" });
-    }
-    if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
-    const json = (status, body) => new Response(JSON.stringify(body), { status, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, cors) });
-    try {
-      return json(200, await manejar(req, env, ctx));
-    } catch (e) {
-      if (e instanceof Respuesta) return json(e.status, e.body);
-      return json(500, { error: "error_interno" });
-    }
-  }
+async fetch(req, env, ctx) {
+const origenes = (env.ORIGENES || "https://donjavier72.github.io").split(",").map((s) => s.trim());
+const origen = req.headers.get("Origin") || "";
+const cors = {};
+if (origenes.includes(origen)) {
+Object.assign(cors, { "Access-Control-Allow-Origin": origen, "Vary": "Origin", "Access-Control-Allow-Methods": "GET, POST, OPTIONS", "Access-Control-Allow-Headers": "Content-Type", "Access-Control-Max-Age": "86400" });
+}
+if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+const json = (status, body) => new Response(JSON.stringify(body), { status, headers: Object.assign({ "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" }, cors) });
+try {
+return json(200, await manejar(req, env, ctx));
+} catch (e) {
+if (e instanceof Respuesta) return json(e.status, e.body);
+return json(500, { error: "error_interno" });
+}
+}
 };
 
 async function manejar(req, env, ctx) {
-  const db = env.DB;
-  if (!db) fallar(500, "sin_base_de_datos");
-  if (!esquemaListo) { await db.batch(ESQUEMA.map((s) => db.prepare(s))); esquemaListo = true; }
+const db = env.DB;
+if (!db) fallar(500, "sin_base_de_datos");
+if (!esquemaListo) { await db.batch(ESQUEMA.map((s) => db.prepare(s))); esquemaListo = true; }
 
-  const url = new URL(req.url);
-  const accion = url.searchParams.get("accion") || "";
-  const codigo = (url.searchParams.get("codigo") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
-  const post = req.method === "POST";
+const url = new URL(req.url);
+const accion = url.searchParams.get("accion") || "";
+const codigo = (url.searchParams.get("codigo") || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+const post = req.method === "POST";
 
-  // Límites de uso: resumen de la IP con sal, por hora; se borra a las dos horas.
-  let sal = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'sal'").first("valor");
-  if (!sal) { sal = crypto.randomUUID(); await db.prepare("INSERT OR IGNORE INTO ajustes (clave, valor) VALUES ('sal', ?)").bind(sal).run(); }
-  const ventana = Math.floor(Date.now() / 3600000);
-  const ip = req.headers.get("CF-Connecting-IP") || "0";
-  const claveLimite = (tipo) => sha256(sal + "|" + ip + "|" + ventana + "|" + tipo);
-  async function contar(tipo, max) {
-    const k = await claveLimite(tipo);
-    const n = await db.prepare("INSERT INTO limites (clave, n, ventana) VALUES (?, 1, ?) ON CONFLICT(clave) DO UPDATE SET n = n + 1 RETURNING n").bind(k, ventana).first("n");
-    if (n > max) fallar(429, "demasiadas_peticiones");
-  }
-  async function yaExcedido(tipo, max) {
-    const n = await db.prepare("SELECT n FROM limites WHERE clave = ?").bind(await claveLimite(tipo)).first("n");
-    return (n || 0) >= max;
-  }
-  await contar("total", LIMITES.total);
+// Límites de uso: resumen de la IP con sal, por hora; se borra a las dos horas.
+let sal = await db.prepare("SELECT valor FROM ajustes WHERE clave = 'sal'").first("valor");
+if (!sal) { sal = crypto.randomUUID(); await db.prepare("INSERT OR IGNORE INTO ajustes (clave, valor) VALUES ('sal', ?)").bind(sal).run(); }
+const ventana = Math.floor(Date.now() / 3600000);
+const ip = req.headers.get("CF-Connecting-IP") || "0";
+const claveLimite = (tipo) => sha256(sal + "|" + ip + "|" + ventana + "|" + tipo);
+async function contar(tipo, max) {
+const k = await claveLimite(tipo);
+const n = await db.prepare("INSERT INTO limites (clave, n, ventana) VALUES (?, 1, ?) ON CONFLICT(clave) DO UPDATE SET n = n + 1 RETURNING n").bind(k, ventana).first("n");
+if (n > max) fallar(429, "demasiadas_peticiones");
+}
+async function yaExcedido(tipo, max) {
+const n = await db.prepare("SELECT n FROM limites WHERE clave = ?").bind(await claveLimite(tipo)).first("n");
+return (n || 0) >= max;
+}
+await contar("total", LIMITES.total);
 
-  if (Math.random() < 0.02) {
-    const limite = ahora() - DIAS_CADUCIDAD * 86400;
-    await ctxLimpiar(db, ventana, limite);
-  }
+if (Math.random() < 0.02) {
+const limite = ahora() - DIAS_CADUCIDAD * 86400;
+await ctxLimpiar(db, ventana, limite);
+}
 
-  const exigirCodigo = () => { if (!PATRON.test(codigo)) fallar(400, "codigo_invalido"); };
-  const leer = () => db.prepare("SELECT datos, rev, actualizado FROM perfiles WHERE codigo = ?").bind(codigo).first();
-  const versionStmts = (c, rev, datos) => [
-    db.prepare("INSERT INTO versiones (codigo, rev, datos, guardado) VALUES (?, ?, ?, ?)").bind(c, rev, datos, ahora()),
-    db.prepare("DELETE FROM versiones WHERE codigo = ? AND id NOT IN (SELECT id FROM versiones WHERE codigo = ? ORDER BY rev DESC LIMIT " + VERSIONES + ")").bind(c, c)
-  ];
+const exigirCodigo = () => { if (!PATRON.test(codigo)) fallar(400, "codigo_invalido"); };
+const leer = () => db.prepare("SELECT datos, rev, actualizado FROM perfiles WHERE codigo = ?").bind(codigo).first();
+const versionStmts = (c, rev, datos) => [
+db.prepare("INSERT INTO versiones (codigo, rev, datos, guardado) VALUES (?, ?, ?, ?)").bind(c, rev, datos, ahora()),
+db.prepare("DELETE FROM versiones WHERE codigo = ? AND id NOT IN (SELECT id FROM versiones WHERE codigo = ? ORDER BY rev DESC LIMIT " + VERSIONES + ")").bind(c, c)
+];
 
-  if (accion === "estado") return { ok: true, servicio: "criterio-sync", version: 1 };
+if (accion === "estado") return { ok: true, servicio: "criterio-sync", version: 1 };
 
-  if (accion === "crear" && post) {
-    await contar("altas", LIMITES.altas);
-    const c = await cuerpo(req, MAX_BYTES);
-    if (!datosValidos(c.datos)) fallar(400, "datos_invalidos");
-    const datos = JSON.stringify(c.datos), t = ahora();
-    for (let intento = 0; intento < 40; intento++) {
-      const len = LONGITUD + (intento >= 30 ? 1 : 0);
-      const r = crypto.getRandomValues(new Uint32Array(len));
-      const nuevo = [...r].map((x) => ALFABETO[x % ALFABETO.length]).join("");
-      const ins = await db.prepare("INSERT OR IGNORE INTO perfiles (codigo, datos, rev, creado, actualizado, accedido) VALUES (?, ?, 1, ?, ?, ?)").bind(nuevo, datos, t, t, t).run();
-      if (ins.meta.changes === 1) {
-        await db.batch(versionStmts(nuevo, 1, datos));
-        throw new Respuesta(201, { codigo: nuevo, rev: 1 });
-      }
-    }
-    fallar(503, "sin_codigos_libres");
-  }
+if (accion === "crear" && post) {
+await contar("altas", LIMITES.altas);
+const c = await cuerpo(req, MAX_BYTES);
+if (!datosValidos(c.datos)) fallar(400, "datos_invalidos");
+const datos = JSON.stringify(c.datos), t = ahora();
+for (let intento = 0; intento < 40; intento++) {
+const len = LONGITUD + (intento >= 30 ? 1 : 0);
+const r = crypto.getRandomValues(new Uint32Array(len));
+const nuevo = [...r].map((x) => ALFABETO[x % ALFABETO.length]).join("");
+const ins = await db.prepare("INSERT OR IGNORE INTO perfiles (codigo, datos, rev, creado, actualizado, accedido) VALUES (?, ?, 1, ?, ?, ?)").bind(nuevo, datos, t, t, t).run();
+if (ins.meta.changes === 1) {
+await db.batch(versionStmts(nuevo, 1, datos));
+throw new Respuesta(201, { codigo: nuevo, rev: 1 });
+}
+}
+fallar(503, "sin_codigos_libres");
+}
 
-  if (accion === "leer") {
-    exigirCodigo();
-    if (await yaExcedido("fallos", LIMITES.fallos)) fallar(429, "demasiados_intentos");
-    const p = await leer();
-    if (!p) { await contar("fallos", LIMITES.fallos + 1); fallar(404, "no_existe"); }
-    await db.prepare("UPDATE perfiles SET accedido = ? WHERE codigo = ?").bind(ahora(), codigo).run();
-    return { codigo, rev: p.rev, actualizado: p.actualizado, datos: JSON.parse(p.datos) };
-  }
+if (accion === "leer") {
+exigirCodigo();
+if (await yaExcedido("fallos", LIMITES.fallos)) fallar(429, "demasiados_intentos");
+const p = await leer();
+if (!p) { await contar("fallos", LIMITES.fallos + 1); fallar(404, "no_existe"); }
+await db.prepare("UPDATE perfiles SET accedido = ? WHERE codigo = ?").bind(ahora(), codigo).run();
+return { codigo, rev: p.rev, actualizado: p.actualizado, datos: JSON.parse(p.datos) };
+}
 
-  if (accion === "guardar" && post) {
-    exigirCodigo();
-    const c = await cuerpo(req, MAX_BYTES);
-    if (!datosValidos(c.datos) || c.rev === undefined) fallar(400, "datos_invalidos");
-    const datos = JSON.stringify(c.datos), t = ahora(), rev = Number(c.rev) + 1;
-    // Actualización condicional: solo si la revisión no ha cambiado (evita pisar cambios de otro dispositivo)
-    const up = await db.prepare("UPDATE perfiles SET datos = ?, rev = ?, actualizado = ?, accedido = ? WHERE codigo = ? AND rev = ?").bind(datos, rev, t, t, codigo, Number(c.rev)).run();
-    if (up.meta.changes !== 1) {
-      const p = await leer();
-      if (!p) fallar(404, "no_existe");
-      fallar(409, "conflicto", { rev: p.rev, datos: JSON.parse(p.datos) });
-    }
-    await db.batch(versionStmts(codigo, rev, datos));
-    return { rev };
-  }
+if (accion === "guardar" && post) {
+exigirCodigo();
+const c = await cuerpo(req, MAX_BYTES);
+if (!datosValidos(c.datos) || c.rev === undefined) fallar(400, "datos_invalidos");
+const datos = JSON.stringify(c.datos), t = ahora(), rev = Number(c.rev) + 1;
+// Actualización condicional: solo si la revisión no ha cambiado (evita pisar cambios de otro dispositivo)
+const up = await db.prepare("UPDATE perfiles SET datos = ?, rev = ?, actualizado = ?, accedido = ? WHERE codigo = ? AND rev = ?").bind(datos, rev, t, t, codigo, Number(c.rev)).run();
+if (up.meta.changes !== 1) {
+const p = await leer();
+if (!p) fallar(404, "no_existe");
+fallar(409, "conflicto", { rev: p.rev, datos: JSON.parse(p.datos) });
+}
+await db.batch(versionStmts(codigo, rev, datos));
+return { rev };
+}
 
-  if (accion === "historial") {
-    exigirCodigo();
-    if (!(await leer())) fallar(404, "no_existe");
-    const r = await db.prepare("SELECT rev, guardado FROM versiones WHERE codigo = ? ORDER BY rev DESC").bind(codigo).all();
-    return { versiones: r.results.map((f) => ({ rev: f.rev, guardado: f.guardado })) };
-  }
+if (accion === "historial") {
+exigirCodigo();
+if (!(await leer())) fallar(404, "no_existe");
+const r = await db.prepare("SELECT rev, guardado FROM versiones WHERE codigo = ? ORDER BY rev DESC").bind(codigo).all();
+return { versiones: r.results.map((f) => ({ rev: f.rev, guardado: f.guardado })) };
+}
 
-  if (accion === "restaurar" && post) {
-    exigirCodigo();
-    const c = await cuerpo(req, 1000);
-    const p = await leer();
-    if (!p) fallar(404, "no_existe");
-    const v = await db.prepare("SELECT datos FROM versiones WHERE codigo = ? AND rev = ?").bind(codigo, Number(c.rev)).first("datos");
-    if (!v) fallar(404, "version_no_existe");
-    const rev = p.rev + 1, t = ahora();
-    await db.batch([db.prepare("UPDATE perfiles SET datos = ?, rev = ?, actualizado = ?, accedido = ? WHERE codigo = ?").bind(v, rev, t, t, codigo)].concat(versionStmts(codigo, rev, v)));
-    return { rev, datos: JSON.parse(v) };
-  }
+if (accion === "restaurar" && post) {
+exigirCodigo();
+const c = await cuerpo(req, 1000);
+const p = await leer();
+if (!p) fallar(404, "no_existe");
+const v = await db.prepare("SELECT datos FROM versiones WHERE codigo = ? AND rev = ?").bind(codigo, Number(c.rev)).first("datos");
+if (!v) fallar(404, "version_no_existe");
+const rev = p.rev + 1, t = ahora();
+await db.batch([db.prepare("UPDATE perfiles SET datos = ?, rev = ?, actualizado = ?, accedido = ? WHERE codigo = ?").bind(v, rev, t, t, codigo)].concat(versionStmts(codigo, rev, v)));
+return { rev, datos: JSON.parse(v) };
+}
 
-  if (accion === "borrar" && post) {
-    exigirCodigo();
-    await db.batch([db.prepare("DELETE FROM versiones WHERE codigo = ?").bind(codigo), db.prepare("DELETE FROM perfiles WHERE codigo = ?").bind(codigo)]);
-    return { borrado: true };
-  }
+if (accion === "borrar" && post) {
+exigirCodigo();
+await db.batch([db.prepare("DELETE FROM versiones WHERE codigo = ?").bind(codigo), db.prepare("DELETE FROM perfiles WHERE codigo = ?").bind(codigo)]);
+return { borrado: true };
+}
 
-  if (accion === "opinion" && post) {
-    await contar("opiniones", LIMITES.opiniones);
-    const c = await cuerpo(req, 8000);
-    if (c.web) return { ok: true }; // campo trampa para robots
-    const msg = String(c.mensaje || "").trim(), contacto = String(c.contacto || "").trim();
-    const pagina = String(c.pagina || "").replace(/[^\w\/#=.-]/g, "").slice(0, 80);
-    if (msg.length < 3 || msg.length > 2000) fallar(400, "mensaje_invalido");
-    if (contacto && (contacto.length > 120 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(contacto))) fallar(400, "correo_invalido");
-    await db.prepare("INSERT INTO opiniones (mensaje, contacto, pagina, recibido) VALUES (?, ?, ?, ?)").bind(msg, contacto, pagina, ahora()).run();
-    if (env.NTFY_TEMA) {
-      try {
-        await fetch("https://ntfy.sh/" + encodeURIComponent(env.NTFY_TEMA), {
-          method: "POST",
-          headers: { "Title": "Criterio: nueva sugerencia", "Tags": "newspaper" },
-          body: msg + "\n\n" + (contacto ? "Contacto: " + contacto : "Anónima") + (pagina ? " · " + pagina : "")
-        });
-      } catch (e) {}
-    }
-    return { ok: true };
-  }
+if (accion === "opinion" && post) {
+await contar("opiniones", LIMITES.opiniones);
+const c = await cuerpo(req, 8000);
+if (c.web) return { ok: true }; // campo trampa para robots
+const msg = String(c.mensaje || "").trim(), contacto = String(c.contacto || "").trim();
+const OK = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789_#=./-";
+const pagina = String(c.pagina || "").split("").filter((ch) => OK.includes(ch)).join("").slice(0, 80);
+if (msg.length < 3 || msg.length > 2000) fallar(400, "mensaje_invalido");
+const at = contacto.indexOf("@");
+if (contacto && (contacto.length > 120 || at < 1 || contacto.includes(" ") || contacto.lastIndexOf(".") < at + 2)) fallar(400, "correo_invalido");
+await db.prepare("INSERT INTO opiniones (mensaje, contacto, pagina, recibido) VALUES (?, ?, ?, ?)").bind(msg, contacto, pagina, ahora()).run();
+const tema = env.NTFY_TEMA; // tema de ntfy.sh (en el despliegue real está configurado)
+if (tema) {
+try {
+await fetch("https://ntfy.sh/" + encodeURIComponent(tema), {
+method: "POST",
+headers: { "Title": "Criterio: nueva sugerencia", "Tags": "newspaper" },
+body: msg + String.fromCharCode(10, 10) + (contacto ? "Contacto: " + contacto : "Anónima") + (pagina ? " · " + pagina : "")
+});
+} catch (e) {}
+}
+return { ok: true };
+}
 
-  fallar(400, "accion_desconocida");
+fallar(400, "accion_desconocida");
 }
 
 function ctxLimpiar(db, ventana, limite) {
-  return db.batch([
-    db.prepare("DELETE FROM limites WHERE ventana < ?").bind(ventana - 2),
-    db.prepare("DELETE FROM versiones WHERE codigo IN (SELECT codigo FROM perfiles WHERE accedido < ?)").bind(limite),
-    db.prepare("DELETE FROM perfiles WHERE accedido < ?").bind(limite)
-  ]).catch(() => {});
+return db.batch([
+db.prepare("DELETE FROM limites WHERE ventana < ?").bind(ventana - 2),
+db.prepare("DELETE FROM versiones WHERE codigo IN (SELECT codigo FROM perfiles WHERE accedido < ?)").bind(limite),
+db.prepare("DELETE FROM perfiles WHERE accedido < ?").bind(limite)
+]).catch(() => {});
 }
