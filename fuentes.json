@@ -23,6 +23,22 @@
    "euronews.com"
   ]
  },
+ "feeds": {
+  "eldiario.es": "https://www.eldiario.es/rss/ (muy largo: pedir solo los 30 últimos)",
+  "elespanol.com": "https://www.elespanol.com/rss/",
+  "theobjective.com": "https://theobjective.com/feed/",
+  "telemadrid.es": "https://www.telemadrid.es/rss/",
+  "euronews.com": "https://es.euronews.com/rss",
+  "ec.europa.eu": "https://ec.europa.eu/commission/presscorner/api/rss?language=ES (titulares en inglés)",
+  "lamoncloa.gob.es": "https://www.lamoncloa.gob.es/Paginas/rss.aspx (solo destacados del presidente, poco frecuente)",
+  "sin_feed_usable": [
+   "publico.es",
+   "vozpopuli.com",
+   "eldebate.com",
+   "boe.es",
+   "ine.es"
+  ]
+ },
  "funcionan": {
   "oficiales": [
    "lamoncloa.gob.es",
