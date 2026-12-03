@@ -1,5 +1,15 @@
 # Servidor de sincronización de Criterio
 
+Hay dos versiones con la misma API: `worker.js` (Cloudflare Worker + D1, la que está en uso) y `sync.php` (para un hosting con PHP).
+
+## Cloudflare (worker.js)
+
+1. Crea una base de datos D1 (`criterio`) y un Worker con el código de `worker.js`.
+2. En el Worker, añade el enlace D1 con el nombre `DB` y, si quieres avisos de sugerencias, la variable `NTFY_TEMA` con un tema de ntfy.sh difícil de adivinar.
+3. Las tablas se crean solas en la primera petición. Las sugerencias se leen en la consola de D1: `SELECT * FROM opiniones ORDER BY id DESC`.
+
+## PHP (sync.php)
+
 Un único archivo, `sync.php`, que guarda las preferencias de cada lector asociadas a su código de 4 caracteres.
 
 ## Requisitos
