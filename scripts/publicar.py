@@ -85,6 +85,38 @@ def validar(ed, tax):
             errores.append(f"{p}: necesita al menos 2 fuentes de medios distintos")
         if len(str(it.get("title", ""))) > 140:
             errores.append(f"{p}: título demasiado largo")
+    errores += equilibrio(items)
+    return errores
+
+
+def equilibrio(items):
+    """Tope del 15% por medio y equilibrio entre líneas editoriales (ver GENERACION.md)."""
+    f = ROOT / "fuentes.json"
+    if not f.exists():
+        return []
+    datos = json.loads(f.read_text(encoding="utf-8"))
+    lineas = datos.get("lineas_editoriales", {})
+    oficiales = {d.split("/")[0] for d in datos.get("funcionan", {}).get("oficiales", [])}
+    bloque_de = {d: b for b, ds in lineas.items() for d in ds}
+    from collections import Counter
+    medios, bloques = Counter(), Counter()
+    for it in items:
+        for s in it.get("sources", []) if isinstance(it.get("sources"), list) else []:
+            d = dominio(s.get("url", "")) if isinstance(s, dict) else ""
+            if not d or any(d == o or o.endswith("." + d) or d.endswith(o) for o in oficiales) or d.endswith(".gob.es") or d.endswith("europa.eu"):
+                continue
+            medios[d] += 1
+            if d in bloque_de:
+                bloques[bloque_de[d]] += 1
+    errores = []
+    total = sum(medios.values())
+    if total:
+        for d, n in medios.items():
+            if n / total > 0.15:
+                errores.append(f"Equilibrio: {d} tiene {n} de {total} citas de medios ({n/total:.0%}); el máximo es 15%")
+    pro, con = bloques.get("progresista", 0), bloques.get("conservadora", 0)
+    if pro + con >= 6 and max(pro, con) > 1.25 * max(min(pro, con), 1):
+        errores.append(f"Equilibrio: citas de línea progresista {pro} frente a conservadora {con}; ninguna puede superar a la otra en más de un 25%")
     return errores
 
 
