@@ -250,10 +250,11 @@ footer a{font-weight:600; color:var(--ink)}
   function mergeRatings(a, b){ var o = {}; [a || {}, b || {}].forEach(function(m){ Object.keys(m).forEach(function(k){ if (!o[k] || (m[k].at || 0) > (o[k].at || 0)) o[k] = m[k]; }); }); return o; }
   function adopt(d){
     if (!d || !d.p) return;
+    refreeze();
     S.profile = d.p; S.profile.l = S.profile.l || {}; S.profile.b = S.profile.b || []; S.profile.t.k = S.profile.t.k || [];
     S.ratings = d.r || {}; save(KEY_P, S.profile); save(KEY_R, S.ratings);
   }
-  function combine(d){ S.profile = mergeProfiles(S.profile, d.p); S.ratings = mergeRatings(S.ratings, d.r); save(KEY_P, S.profile); save(KEY_R, S.ratings); }
+  function combine(d){ refreeze(); S.profile = mergeProfiles(S.profile, d.p); S.ratings = mergeRatings(S.ratings, d.r); save(KEY_P, S.profile); save(KEY_R, S.ratings); }
   function markDirty(){ if (!syncOn() || !SY.code) return; SY.dirty = true; saveSync(); clearTimeout(SY.timer); SY.timer = setTimeout(push, 1500); setState("busy"); }
   async function push(retry){
     if (!SY.code || !S.profile) return;
@@ -380,6 +381,20 @@ footer a{font-weight:600; color:var(--ink)}
     var rest = scored.filter(function(x){ return !used[x.it.id]; }).map(function(x){ return x.it; });
     return { picks:picks, explore:explore, rest:rest, all:picks.concat(explore) };
   }
+  /* La portada se calcula una vez por edición y se congela mientras la lees: puntuar o descartar
+     no reordena ni quita noticias de la vista actual (los cambios se notan en la siguiente carga). */
+  function frontFor(ed){
+    var f = S.frozen;
+    if (!f || f.edId !== ed.id){
+      var P = personalize(ed), ids = function(a){ return a.map(function(it){ return it.id; }); };
+      f = S.frozen = { edId:ed.id, picks:ids(P.picks), explore:ids(P.explore), rest:ids(P.rest) };
+    }
+    var byId = {}; (ed.items || []).forEach(function(it){ byId[it.id] = it; });
+    var map = function(a){ return a.map(function(id){ return byId[id]; }).filter(Boolean); };
+    var picks = map(f.picks), explore = map(f.explore), rest = map(f.rest);
+    return { picks:picks, explore:explore, rest:rest, all:picks.concat(explore) };
+  }
+  function refreeze(){ S.frozen = null; }
   function rate(id, r){
     var f = findItem(id); if (!f || !S.profile) return;
     var it = f.item, prev = S.ratings[id], delta = (r - 3) * 0.4, prevDelta = prev ? (prev.r - 3) * 0.4 : 0, d = delta - prevDelta;
@@ -477,7 +492,7 @@ footer a{font-weight:600; color:var(--ink)}
     var ed = S.eds[S.edId];
     if (!ed){ $("#dateline").textContent = ""; return '<div class="state">Todavía no hay ninguna edición publicada. Las ediciones salen por la mañana y por la tarde: vuelve dentro de un rato.</div>'; }
     $("#dateline").textContent = cap(fmtLong(ed.createdAt)) + " · " + (ed.label || "");
-    var P = personalize(ed), exploreIds = {}; P.explore.forEach(function(it){ exploreIds[it.id] = 1; });
+    var P = frontFor(ed), exploreIds = {}; P.explore.forEach(function(it){ exploreIds[it.id] = 1; });
     var list = S.showAll ? P.all.concat(P.rest) : P.all;
     var sections = ["Todas"]; list.forEach(function(it){ var l = secLabel(it.section); if (sections.indexOf(l) < 0) sections.push(l); });
     if (sections.indexOf(S.section) < 0) S.section = "Todas";
@@ -497,7 +512,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (!f) return '<div class="reader"><a class="back" href="#">← Portada</a><div class="state">No encuentro esta noticia. Puede ser de una edición que ya no se guarda.</div></div>';
     var ed = f.ed, it = f.item;
     $("#dateline").textContent = cap(fmtLong(ed.createdAt)) + " · " + (ed.label || "");
-    var order = S.eds[S.edId] === ed ? personalize(ed).all : (ed.items || []);
+    var order = S.eds[S.edId] === ed ? frontFor(ed).all : (ed.items || []);
     var idx = order.map(function(x){ return x.id; }).indexOf(it.id), nxt = idx >= 0 ? order[idx + 1] : null;
     var h = '<article class="reader"><a class="back" href="#">← Portada</a>' + kickerHTML(it, false) +
       '<h1>' + esc(it.title) + '</h1><p class="dek">' + esc(it.summary) + '</p>' +
@@ -618,6 +633,7 @@ footer a{font-weight:600; color:var(--ink)}
     return '<div class="options">' + opts.map(function(o){ return '<button type="button" class="option" data-' + attr + '="' + o[0] + '" aria-pressed="' + (cur === o[0]) + '"><strong>' + esc(o[1]) + '</strong><span>' + esc(o[2]) + '</span></button>'; }).join("") + '</div>';
   }
   function finishQuiz(){
+    refreeze();
     var q = S.quiz, t = { s:q.s, k:q.k, a:q.a, l:Number(q.l), d:Number(q.d) };
     if (S.profile){ S.profile.t = t; } else { S.profile = newProfile(t); }
     saveProfile(); S.quiz = null; toast("Listo: esta es tu portada"); createCode();
