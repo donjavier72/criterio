@@ -1,0 +1,24 @@
+# Servidor de sincronización de Criterio
+
+Un único archivo, `sync.php`, que guarda las preferencias de cada lector asociadas a su código de 4 caracteres.
+
+## Requisitos
+
+PHP 7.2 o superior con la extensión PDO SQLite (la tienen casi todos los alojamientos compartidos). No necesita base de datos MySQL: crea sola una carpeta `datos/` junto al archivo, con un SQLite dentro, y la protege con `.htaccess`.
+
+## Instalación
+
+1. Sube `sync.php` a tu hosting, por ejemplo a `https://tudominio.es/criterio/sync.php`.
+2. Abre `https://tudominio.es/criterio/sync.php?accion=estado` en el navegador. Debe responder `{"ok":true,...}`.
+3. Comprueba que `https://tudominio.es/criterio/datos/criterio.sqlite` **no** se puede descargar (debe dar error 403).
+4. En `index.html`, pon esa dirección en `SYNC_URL`.
+5. Si sirves la web desde un dominio propio, añádelo a `$ORIGENES` en `sync.php`.
+
+## Protecciones
+
+- Códigos sin caracteres confusos (sin 0, 1, I, L ni O), asignados por el servidor, sin repetir.
+- Límites por conexión y hora: 600 peticiones, 30 códigos inexistentes, 20 altas.
+- Guardado con control de versiones: si dos dispositivos cambian a la vez, el navegador combina los cambios.
+- Se conservan las 15 últimas versiones de cada perfil, que el lector puede recuperar desde «Tu perfil».
+- Los perfiles sin uso en 12 meses se borran.
+- No se guardan nombres, correos ni IP.

@@ -133,6 +133,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .qr svg{width:100%; height:100%; display:block}
 .code{width:100%; font-family:ui-monospace, Menlo, monospace; font-size:12px; padding:10px; border:1px solid var(--rule); border-radius:6px; background:var(--paper); resize:vertical; min-height:70px; word-break:break-all}
 .row{display:flex; flex-wrap:wrap; gap:10px; align-items:center}
+.codechip{display:inline-flex; align-items:center; gap:8px; margin-top:6px; padding:5px 12px 5px 10px; border:1px solid var(--rule); border-radius:999px; background:var(--surface); font-size:13px; font-weight:600; text-decoration:none; color:var(--muted)}
+.codechip b{font-family:ui-monospace, Menlo, monospace; font-size:15px; letter-spacing:.12em; color:var(--ink)}
+.codechip .st{width:8px; height:8px; border-radius:50%; background:#2f8a4c}
+.codechip .st.busy{background:#c98a12} .codechip .st.off{background:#9aa1ab}
+.bigcode{font-family:ui-monospace, Menlo, monospace; font-size:44px; font-weight:700; letter-spacing:.18em; line-height:1}
+.codein{font-family:ui-monospace, Menlo, monospace; font-size:22px; letter-spacing:.2em; text-transform:uppercase; width:8.5ch; padding:8px 10px; border:1px solid var(--rule); border-radius:8px; background:var(--paper)}
 
 /* Test */
 .quiz{max-width:720px; margin:0 auto; padding:22px 0 56px}
@@ -174,6 +180,7 @@ footer a{font-weight:600; color:var(--ink)}
     <div class="dateline" id="dateline"></div>
     <h1><a href="#">Criterio</a></h1>
     <div class="tag">Las noticias que te importan, contadas sin ruido</div>
+    <div id="codechip"></div>
   </header>
   <div class="aibar" role="note">
     <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 7.5v6M12 16.5v.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
@@ -191,7 +198,9 @@ footer a{font-weight:600; color:var(--ink)}
 <script>
 (function(){
   "use strict";
-  var KEY_P = "criterio.perfil.v1", KEY_R = "criterio.puntuaciones.v1";
+  /* Dirección del servidor de sincronización (servidor/sync.php subido al hosting). Vacía = sin sincronización. */
+  var SYNC_URL = "";
+  var KEY_P = "criterio.perfil.v1", KEY_R = "criterio.puntuaciones.v1", KEY_S = "criterio.sync.v1";
   var LABELS = ["", "Nada", "Poco", "Normal", "Bastante", "Mucho"];
   var STAR = '<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M12 2.6l2.9 6 6.6.8-4.9 4.6 1.3 6.5L12 17.3l-5.9 3.2 1.3-6.5L2.5 9.4l6.6-.8z"/></svg>';
   var BAN = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M6 6l12 12" stroke="currentColor" stroke-width="2"/></svg>';
@@ -221,7 +230,99 @@ footer a{font-weight:600; color:var(--ink)}
   }
   function learnedW(key){ return (S.profile && S.profile.l[key]) || 0; }
   function w(key){ return baseW(key) + learnedW(key); }
-  function saveProfile(){ S.profile.u = Date.now(); if (!save(KEY_P, S.profile)) toast("Tu navegador no deja guardar datos: el perfil se perderá al cerrar."); }
+  function saveProfile(){ S.profile.u = Date.now(); if (!save(KEY_P, S.profile)) toast("Tu navegador no deja guardar datos: el perfil se perderá al cerrar."); markDirty(); }
+
+  /* ---------- Sincronización con código de lector ---------- */
+  var SY = { code:null, rev:0, dirty:false, state:"idle", timer:null };
+  function syncOn(){ return !!SYNC_URL; }
+  function saveSync(){ save(KEY_S, { code:SY.code, rev:SY.rev, dirty:SY.dirty }); }
+  function setState(s){ SY.state = s; renderChip(); }
+  async function api(accion, codigo, body){
+    var ctl = window.AbortController ? new AbortController() : null, t = ctl ? setTimeout(function(){ ctl.abort(); }, 9000) : null;
+    try {
+      var url = SYNC_URL + "?accion=" + accion + (codigo ? "&codigo=" + encodeURIComponent(codigo) : "");
+      var r = await fetch(url, body ? { method:"POST", headers:{ "Content-Type":"application/json" }, body:JSON.stringify(body), signal:ctl && ctl.signal } : { cache:"no-store", signal:ctl && ctl.signal });
+      var j = null; try { j = await r.json(); } catch(e){}
+      return { status:r.status, data:j || {} };
+    } finally { if (t) clearTimeout(t); }
+  }
+  function payload(){ return { p:S.profile, r:S.ratings }; }
+  function mergeRatings(a, b){ var o = {}; [a || {}, b || {}].forEach(function(m){ Object.keys(m).forEach(function(k){ if (!o[k] || (m[k].at || 0) > (o[k].at || 0)) o[k] = m[k]; }); }); return o; }
+  function adopt(d){
+    if (!d || !d.p) return;
+    S.profile = d.p; S.profile.l = S.profile.l || {}; S.profile.b = S.profile.b || []; S.profile.t.k = S.profile.t.k || [];
+    S.ratings = d.r || {}; save(KEY_P, S.profile); save(KEY_R, S.ratings);
+  }
+  function combine(d){ S.profile = mergeProfiles(S.profile, d.p); S.ratings = mergeRatings(S.ratings, d.r); save(KEY_P, S.profile); save(KEY_R, S.ratings); }
+  function markDirty(){ if (!syncOn() || !SY.code) return; SY.dirty = true; saveSync(); clearTimeout(SY.timer); SY.timer = setTimeout(push, 1500); setState("busy"); }
+  async function push(retry){
+    if (!SY.code || !S.profile) return;
+    setState("busy");
+    try {
+      var res = await api("guardar", SY.code, { rev:SY.rev, datos:payload() });
+      if (res.status === 200){ SY.rev = res.data.rev; SY.dirty = false; saveSync(); setState("ok"); return; }
+      if (res.status === 409 && !retry){ combine(res.data.datos); SY.rev = res.data.rev; saveSync(); render(); return push(true); }
+      if (res.status === 404){ SY.code = null; saveSync(); await createCode(); return; }
+      setState("off");
+    } catch(e){ setState("off"); }
+  }
+  async function createCode(){
+    if (!syncOn() || !S.profile || SY.code) return;
+    setState("busy");
+    try {
+      var res = await api("crear", null, { datos:payload() });
+      if (res.status === 201){ SY.code = res.data.codigo; SY.rev = res.data.rev; SY.dirty = false; saveSync(); setState("ok"); render(); toast("Tu código de lector es " + SY.code); return; }
+      setState("off");
+    } catch(e){ setState("off"); }
+  }
+  async function pull(){
+    if (!syncOn() || !SY.code) return;
+    setState("busy");
+    try {
+      var res = await api("leer", SY.code);
+      if (res.status === 200){
+        if (res.data.rev !== SY.rev){
+          if (SY.dirty && S.profile) combine(res.data.datos); else adopt(res.data.datos);
+          SY.rev = res.data.rev; saveSync(); render();
+        }
+        if (SY.dirty) return push(); setState("ok"); return;
+      }
+      if (res.status === 404){ SY.code = null; SY.rev = 0; saveSync(); if (S.profile) await createCode(); return; }
+      setState("off");
+    } catch(e){ setState("off"); }
+  }
+  async function linkCode(raw){
+    var code = String(raw || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+    if (!/^[2-9A-HJKMNP-Z]{4,6}$/.test(code)){ toast("Ese código no es válido: son 4 letras o números"); return; }
+    if (code === SY.code){ toast("Ya estás usando ese código"); return; }
+    try {
+      var res = await api("leer", code);
+      if (res.status === 404){ toast("No existe ningún perfil con el código " + code); return; }
+      if (res.status === 429){ toast("Demasiados intentos. Prueba dentro de un rato."); return; }
+      if (res.status !== 200){ toast("No he podido comprobar el código. Prueba otra vez."); return; }
+      var apply = function(mode){
+        if (mode === "merge" && S.profile) combine(res.data.datos); else adopt(res.data.datos);
+        SY.code = code; SY.rev = res.data.rev; SY.dirty = mode === "merge"; saveSync();
+        if (SY.dirty) push(); else setState("ok");
+        S.quiz = null; toast("Enlazado con el código " + code);
+        if (location.hash && location.hash !== "#" && location.hash !== "#perfil") location.hash = ""; else render();
+      };
+      if (S.profile && (S.profile.n || Object.keys(S.profile.l).length)) askMerge(apply, code); else apply("replace");
+    } catch(e){ toast("Sin conexión: no he podido comprobar el código"); }
+  }
+  function askMerge(apply, code){
+    S.pendingApply = apply;
+    $("#dialog").innerHTML = '<div class="dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-t"><div class="box"><h2 id="dlg-t">Enlazar con el código ' + esc(code) + '</h2>' +
+      '<p class="hint">Este navegador ya tiene su propio perfil. ¿Qué hago con él?</p>' +
+      '<div class="row"><button class="btn" data-apply="replace">Usar solo el del código</button><button class="btn ghost" data-apply="merge">Combinar los dos</button><button class="linkbtn" data-apply="cancel">Cancelar</button></div></div></div>';
+  }
+  function renderChip(){
+    var el = $("#codechip"); if (!el) return;
+    if (!syncOn() || !SY.code){ el.innerHTML = ""; return; }
+    var st = SY.state === "busy" ? "busy" : SY.state === "off" ? "off" : "";
+    var tip = SY.state === "busy" ? "Sincronizando" : SY.state === "off" ? "Sin conexión: se sincronizará más tarde" : "Sincronizado";
+    el.innerHTML = '<a class="codechip" href="#perfil" title="' + tip + '"><span class="st ' + st + '" aria-hidden="true"></span>Tu código: <b>' + esc(SY.code) + '</b></a>';
+  }
   function blockOf(it){
     var b = (S.profile && S.profile.b) || [];
     if (b.indexOf("s:" + it.section) >= 0) return "s:" + it.section;
@@ -408,23 +509,46 @@ footer a{font-weight:600; color:var(--ink)}
     if (!S.profile) return '<section class="page"><a class="back" href="#">← Portada</a><h1>Aún no tienes perfil</h1><p><a class="btn" href="#bienvenida">Hacer el test</a></p></section>';
     var rows = S.tax.sections.map(function(s){ return { s:s, v:w("s." + s.id) }; }).sort(function(a, b){ return b.v - a.v; });
     var h = '<section class="page"><a class="back" href="#">← Portada</a><h1>Lo que voy aprendiendo de ti</h1>' +
-      '<p class="lead-p">' + (S.profile.n === 1 ? "Llevas 1 noticia puntuada." : "Llevas " + (S.profile.n || 0) + " noticias puntuadas.") + ' Todo esto se guarda solo en este navegador.</p>' +
+      '<p class="lead-p">' + (S.profile.n === 1 ? "Llevas 1 noticia puntuada." : "Llevas " + (S.profile.n || 0) + " noticias puntuadas.") + (SY.code ? " Se guarda con tu código de lector, sin datos personales." : " Todo esto se guarda solo en este navegador.") + '</p>' +
       '<div class="learned">' + learnedText().map(function(p){ return '<p>' + esc(p) + '</p>'; }).join("") + '</div>';
     h += '<h2>Interés por sección</h2><table class="tbl"><thead><tr><th>Sección</th><th>Interés</th></tr></thead><tbody>' +
       rows.map(function(r){ var pct = Math.max(0, Math.min(100, (r.v + 2) / 8 * 100)); return '<tr><td>' + esc(r.s.label) + '</td><td><div class="bar"><i style="width:' + pct.toFixed(0) + '%"></i></div></td></tr>'; }).join("") + '</tbody></table>';
     if (S.profile.b.length) h += '<h2>Descartado</h2><ul class="list">' + S.profile.b.map(function(c){ return '<li><span>' + esc(cap(blockLabel(c))) + '</span><button type="button" class="linkbtn" data-unblock="' + esc(c) + '">Recuperar</button></li>'; }).join("") + '</ul>';
-    h += '<h2>Llévate tu Criterio a otro dispositivo</h2><div class="box"><p class="hint" style="margin:0">Abre este enlace (o escanea el código) en otro navegador o en el móvil y heredará tu perfil. Guárdalo también como copia de seguridad. El perfil viaja dentro del enlace: no se envía a ningún servidor. Es una copia, no una sincronización: después cada navegador aprende por su lado.</p>' +
-      '<div class="share"><div class="qr" id="qr" aria-label="Código QR con tu perfil"></div><div style="display:grid; gap:10px"><textarea class="code" id="sharelink" readonly aria-label="Enlace con tu perfil">Generando…</textarea><div class="row"><button type="button" class="btn" data-copy="1">Copiar enlace</button></div></div></div></div>';
-    h += '<h2>Importar un perfil</h2><div class="box"><label class="hint" for="importcode">Pega aquí el enlace que generaste en otro navegador.</label><textarea class="code" id="importcode" placeholder="https://…#p=…"></textarea><div class="row"><button type="button" class="btn ghost" data-importpaste="1">Importar</button></div></div>';
-    h += '<h2>Tus datos</h2><div class="row"><a class="btn ghost" href="#bienvenida">Rehacer el test</a><button type="button" class="btn ghost" data-wipe="1">Borrar mi perfil de este navegador</button></div>';
+    if (syncOn()){
+      h += '<h2>Tu código de lector</h2><div class="box">';
+      if (SY.code){
+        h += '<div class="share"><div class="qr" id="qr" aria-label="Código QR para abrir Criterio con tu código"></div><div style="display:grid; gap:10px">' +
+          '<div class="bigcode" aria-label="Tu código es ' + esc(SY.code.split("").join(" ")) + '">' + esc(SY.code) + '</div>' +
+          '<p class="hint" style="margin:0">Escribe este código en Criterio desde cualquier otro navegador o dispositivo, o escanea el QR, y tendrás el mismo perfil, sincronizado en los dos sentidos. No hace falta cuenta ni correo. Quien conozca tu código puede ver y cambiar tus preferencias de lectura: no lo publiques.</p>' +
+          '<div class="row"><button type="button" class="btn" data-copy="1">Copiar enlace con el código</button></div></div></div>';
+      } else {
+        h += '<p class="hint" style="margin:0">' + (SY.state === "off" ? "No he podido conectar con el servidor. Lo intentaré de nuevo; mientras, tu perfil sigue guardado en este navegador." : "Generando tu código…") + '</p>';
+      }
+      h += '<div class="row" style="border-top:1px solid var(--rule); padding-top:12px"><label class="hint" for="codein">¿Tienes otro código?</label><input id="codein" class="codein" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PX"><button type="button" class="btn ghost" data-link="1">Usar este código</button></div></div>';
+      if (SY.code) h += '<h2>Versiones anteriores</h2><div id="hist"><button type="button" class="linkbtn" data-hist="1">Ver los cambios guardados y deshacer alguno</button></div>';
+    }
+    h += '<h2>Tus datos</h2><div class="row"><a class="btn ghost" href="#bienvenida">Rehacer el test</a>' +
+      (SY.code ? '<button type="button" class="btn ghost" data-unlink="1">Desenlazar este navegador</button>' : '') +
+      '<button type="button" class="btn ghost" data-wipe="1">' + (SY.code ? "Borrar mi perfil (también del servidor)" : "Borrar mi perfil de este navegador") + '</button></div>';
     setTimeout(fillShare, 0);
     return h + '</section>';
   }
-  async function fillShare(){
-    var ta = $("#sharelink"), qrEl = $("#qr"); if (!ta || !S.profile) return;
-    var link = await shareLink(); ta.value = link;
-    try { var qr = qrcode(0, "L"); qr.addData(link); qr.make(); qrEl.innerHTML = qr.createSvgTag({ cellSize:4, margin:2, scalable:true }); }
-    catch(e){ qrEl.innerHTML = '<p class="hint">El enlace es demasiado largo para un código QR: usa el enlace.</p>'; }
+  function codeLink(){ return location.origin + location.pathname + "#c=" + SY.code; }
+  function fillShare(){
+    var qrEl = $("#qr"); if (!qrEl || !SY.code) return;
+    try { var qr = qrcode(0, "M"); qr.addData(codeLink()); qr.make(); qrEl.innerHTML = qr.createSvgTag({ cellSize:4, margin:2, scalable:true }); } catch(e){}
+  }
+  async function showHistory(){
+    var box = $("#hist"); if (!box) return;
+    box.innerHTML = '<p class="hint">Cargando…</p>';
+    try {
+      var res = await api("historial", SY.code);
+      var v = (res.data.versiones || []).filter(function(x){ return x.rev !== SY.rev; });
+      if (!v.length){ box.innerHTML = '<p class="hint">No hay versiones anteriores todavía.</p>'; return; }
+      box.innerHTML = '<p class="hint">Si tus preferencias han cambiado sin que tú hicieras nada, vuelve a una versión anterior.</p><ul class="list">' + v.map(function(x){
+        return '<li><span>' + esc(new Date(x.guardado * 1000).toLocaleString("es-ES", { day:"numeric", month:"short", hour:"2-digit", minute:"2-digit" })) + '</span><button type="button" class="linkbtn" data-restore="' + x.rev + '">Volver a esta</button></li>';
+      }).join("") + '</ul>';
+    } catch(e){ box.innerHTML = '<p class="hint">Sin conexión con el servidor.</p>'; }
   }
 
   /* ---------- Test inicial ---------- */
@@ -441,9 +565,10 @@ footer a{font-weight:600; color:var(--ink)}
       h += '<h1>Un periódico que aprende de ti</h1><p class="lead-p">Contesta cinco preguntas rápidas y Criterio te preparará una portada con lo que te interesa. Después, cada noticia que puntúes afinará las siguientes ediciones.</p>' +
         '<div class="box"><strong>Antes de empezar, conviene que sepas que:</strong><ul style="margin:0; padding-left:20px; display:grid; gap:6px">' +
         '<li>Todas las noticias las escribe automáticamente una inteligencia artificial (Claude, de Anthropic) a partir de fuentes públicas accesibles. <strong>No hay redacción ni revisión humana</strong> y puede haber errores: cada noticia enlaza sus fuentes para que las compruebes.</li>' +
-        '<li>No necesitas cuenta. Tus respuestas y puntuaciones se guardan solo en este navegador. Nada se envía a ningún servidor.</li></ul></div>' +
+        (syncOn() ? '<li>No necesitas cuenta ni correo. Al terminar recibirás un código de lector de 4 caracteres: tus preferencias se guardan asociadas a ese código, sin ningún dato personal, y con él puedes usar Criterio en otros dispositivos.</li></ul></div>'
+          : '<li>No necesitas cuenta. Tus respuestas y puntuaciones se guardan solo en este navegador. Nada se envía a ningún servidor.</li></ul></div>') +
         '<div class="nav"><span></span><button type="button" class="btn" data-q="next">Empezar el test</button></div>' +
-        (S.profile ? '' : '<p class="hint" style="margin-top:22px">¿Ya usas Criterio en otro dispositivo? Abre allí «Tu perfil», copia el enlace y ábrelo aquí: heredarás tu configuración.</p>');
+        (S.profile || !syncOn() ? '' : '<div class="box" style="margin-top:22px"><label for="codein"><strong>¿Ya usas Criterio en otro dispositivo?</strong> Escribe tu código de lector y te saltas el test.</label><div class="row"><input id="codein" class="codein" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="K7PX"><button type="button" class="btn ghost" data-link="1">Entrar con mi código</button></div></div>');
       return h + '</section>';
     }
     h += '<div class="progress" aria-hidden="true">' + Array.apply(null, Array(STEPS)).map(function(_, i){ return '<i class="' + (i < q.step ? "on" : "") + '"></i>'; }).join("") + '</div><div class="step-n">Pregunta ' + q.step + ' de ' + STEPS + '</div>';
@@ -475,7 +600,7 @@ footer a{font-weight:600; color:var(--ink)}
   function finishQuiz(){
     var q = S.quiz, t = { s:q.s, k:q.k, a:q.a, l:Number(q.l), d:Number(q.d) };
     if (S.profile){ S.profile.t = t; } else { S.profile = newProfile(t); }
-    saveProfile(); S.quiz = null; toast("Listo: esta es tu portada");
+    saveProfile(); S.quiz = null; toast("Listo: esta es tu portada"); createCode();
     if (location.hash && location.hash !== "#") location.hash = ""; else { render(); window.scrollTo(0, 0); }
   }
 
@@ -493,9 +618,11 @@ footer a{font-weight:600; color:var(--ink)}
   function renderPrivacy(){
     $("#dateline").textContent = "Privacidad";
     return '<section class="page"><a class="back" href="#">← Portada</a><h1>Privacidad</h1>' +
-      '<p class="lead-p">Criterio no tiene cuentas de usuario, no usa cookies ni herramientas de analítica o publicidad, y no recoge tus datos.</p>' +
-      '<h2>Qué se guarda y dónde</h2><p>Tus respuestas al test, tus puntuaciones y tus descartes se guardan únicamente en el almacenamiento local de tu navegador (localStorage). No se envían a ningún servidor y nadie más puede verlos. Puedes borrarlos cuando quieras desde «Tu perfil» o borrando los datos del sitio en tu navegador.</p>' +
-      '<h2>El enlace para llevar tu perfil</h2><p>El enlace que genera «Tu perfil» contiene tu configuración tras el símbolo #. Esa parte del enlace no se envía al servidor al abrirlo. Trátalo como algo personal: quien lo tenga podrá ver tus preferencias de lectura.</p>' +
+      '<p class="lead-p">Criterio no tiene cuentas de usuario, no pide nombre ni correo, y no usa cookies ni herramientas de analítica o publicidad.</p>' +
+      '<h2>Qué se guarda y dónde</h2><p>Tus respuestas al test, tus puntuaciones y tus descartes se guardan en el almacenamiento local de tu navegador (localStorage).</p>' +
+      (syncOn() ? '<p>Para que puedas usar Criterio en varios dispositivos, esas mismas preferencias de lectura se guardan también en un servidor propio del proyecto, asociadas a un código de lector de 4 caracteres generado al azar. Ese código no está vinculado a ningún dato personal: no se guarda tu nombre, tu correo ni tu dirección IP. Para evitar abusos, el servidor cuenta las peticiones por conexión durante una hora usando un resumen irreversible de la IP, que se borra a las dos horas. Se conservan las últimas versiones de cada perfil para poder deshacer cambios. Los perfiles sin uso durante 12 meses se eliminan.</p>' +
+        '<p>Quien conozca tu código puede ver y modificar tus preferencias de lectura, así que no lo publiques. Puedes desenlazar un navegador o borrar tu perfil del servidor cuando quieras desde «Tu perfil».</p>'
+        : '<p>No se envían a ningún servidor. Puedes borrarlos cuando quieras desde «Tu perfil» o borrando los datos del sitio en tu navegador.</p>') +
       '<h2>Alojamiento</h2><p>El sitio se sirve desde GitHub Pages (GitHub, Inc.), que puede registrar datos técnicos como tu dirección IP por motivos de seguridad y funcionamiento. Consulta la <a href="https://docs.github.com/es/site-policy/privacy-policies/github-general-privacy-statement" target="_blank" rel="noopener noreferrer">declaración de privacidad de GitHub</a>. Las tipografías se sirven desde este mismo sitio: no se hacen peticiones a terceros al cargar la página.</p>' +
       '<h2>Enlaces externos</h2><p>Al abrir una fuente sales de Criterio y se aplica la política de privacidad de ese medio.</p></section>';
   }
@@ -532,12 +659,27 @@ footer a{font-weight:600; color:var(--ink)}
     if ((el = t.closest("[data-section]"))){ S.section = el.getAttribute("data-section"); render(); return; }
     if (t.closest("[data-showall]")){ S.showAll = true; render(); return; }
     if (t.closest("[data-copy]")){
-      var ta = $("#sharelink"); if (!ta) return;
-      (navigator.clipboard ? navigator.clipboard.writeText(ta.value) : Promise.reject()).then(function(){ toast("Enlace copiado"); }, function(){ ta.select(); toast("Selecciona y copia el enlace"); });
+      var link = codeLink();
+      (navigator.clipboard ? navigator.clipboard.writeText(link) : Promise.reject()).then(function(){ toast("Enlace copiado"); }, function(){ window.prompt("Copia este enlace:", link); });
       return;
     }
-    if (t.closest("[data-importpaste]")){
-      decodeProfile(($("#importcode") || {}).value).then(importDialog, function(){ toast("Ese enlace no contiene un perfil válido"); });
+    if (t.closest("[data-link]")){ linkCode(($("#codein") || {}).value); return; }
+    if ((el = t.closest("[data-apply]"))){
+      var mode = el.getAttribute("data-apply"), fn = S.pendingApply; $("#dialog").innerHTML = ""; S.pendingApply = null;
+      if (fn && mode !== "cancel") fn(mode);
+      return;
+    }
+    if (t.closest("[data-unlink]")){
+      if (!window.confirm("Este navegador dejará de sincronizarse con el código " + SY.code + ". Tu perfil seguirá aquí y en el servidor. ¿Continuar?")) return;
+      SY.code = null; SY.rev = 0; SY.dirty = false; saveSync(); renderChip(); render(); toast("Navegador desenlazado"); return;
+    }
+    if (t.closest("[data-hist]")){ showHistory(); return; }
+    if ((el = t.closest("[data-restore]"))){
+      var rv = Number(el.getAttribute("data-restore"));
+      api("restaurar", SY.code, { rev:rv }).then(function(res){
+        if (res.status === 200){ adopt(res.data.datos); SY.rev = res.data.rev; SY.dirty = false; saveSync(); setState("ok"); render(); toast("Versión recuperada"); }
+        else toast("No he podido recuperar esa versión");
+      }, function(){ toast("Sin conexión con el servidor"); });
       return;
     }
     if ((el = t.closest("[data-imp]"))){
@@ -548,11 +690,15 @@ footer a{font-weight:600; color:var(--ink)}
       return;
     }
     if (t.closest("[data-wipe]")){
-      if (!window.confirm("¿Borrar tu perfil y tus puntuaciones de este navegador? No se puede deshacer, salvo que tengas guardado tu enlace.")) return;
+      if (!window.confirm(SY.code ? "¿Borrar tu perfil, tus puntuaciones y tu código " + SY.code + " de este navegador y del servidor? Los demás dispositivos enlazados también lo perderán. No se puede deshacer." : "¿Borrar tu perfil y tus puntuaciones de este navegador? No se puede deshacer.")) return;
+      if (SY.code){ api("borrar", SY.code, {}).catch(function(){}); }
+      SY.code = null; SY.rev = 0; SY.dirty = false; saveSync(); renderChip();
       del(KEY_P); del(KEY_R); S.profile = null; S.ratings = {}; S.quiz = null; history.replaceState(null, "", location.pathname + location.search); render(); window.scrollTo(0, 0); return;
     }
     if (t.closest(".mast h1 a")){ S.section = "Todas"; S.showAll = false; if (S.index && S.index.editions.length) S.edId = S.index.editions[0].id; }
   });
+  document.addEventListener("keydown", function(ev){ if (ev.key === "Enter" && ev.target && ev.target.id === "codein"){ ev.preventDefault(); linkCode(ev.target.value); } });
+  document.addEventListener("visibilitychange", function(){ if (document.visibilityState === "visible" && SY.code && !SY.dirty) pull(); });
   document.addEventListener("change", function(ev){
     if (ev.target && ev.target.id === "edition"){
       var id = ev.target.value; S.section = "Todas"; S.showAll = false;
@@ -563,6 +709,7 @@ footer a{font-weight:600; color:var(--ink)}
   window.addEventListener("hashchange", function(){
     var h = location.hash.replace(/^#/, "");
     if (h.indexOf("p=") === 0){ handleImportHash(); return; }
+    if (h.indexOf("c=") === 0){ var cc = h.slice(2); history.replaceState(null, "", location.pathname + location.search); render(); linkCode(cc); return; }
     if (h.indexOf("n/") === 0) lastViewed = h.slice(2);
     if (h !== "bienvenida") S.quiz = null;
     render();
@@ -588,7 +735,12 @@ footer a{font-weight:600; color:var(--ink)}
       if (S.index.editions.length){ S.edId = S.index.editions[0].id; await loadEdition(S.edId); }
       S.status = "ready";
     } catch(e){ S.status = "error"; }
-    if (location.hash.indexOf("#p=") === 0) handleImportHash(); else render();
+    var sy = load(KEY_S); if (sy){ SY.code = sy.code || null; SY.rev = sy.rev || 0; SY.dirty = !!sy.dirty; }
+    renderChip();
+    if (location.hash.indexOf("#p=") === 0) handleImportHash();
+    else if (location.hash.indexOf("#c=") === 0){ var cc = location.hash.slice(3); history.replaceState(null, "", location.pathname + location.search); render(); linkCode(cc); }
+    else render();
+    if (syncOn()){ if (SY.code) pull(); else if (S.profile) createCode(); }
   }
   init();
 })();
