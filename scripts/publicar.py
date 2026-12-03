@@ -39,8 +39,8 @@ def validar(ed, tax):
         return errores
     if not ID_RE.match(ed["id"]):
         errores.append("El id de la edición solo admite minúsculas, números y guiones")
-    if ed["slot"] not in ("manana", "tarde", "especial"):
-        errores.append("slot debe ser manana, tarde o especial")
+    if ed["slot"] not in ("manana", "mediodia", "tarde", "especial"):
+        errores.append("slot debe ser manana, mediodia, tarde o especial")
     try:
         datetime.fromisoformat(ed["createdAt"].replace("Z", "+00:00"))
     except Exception:
