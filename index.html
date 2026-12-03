@@ -96,8 +96,8 @@ button,input,select,textarea{font:inherit;color:inherit}
 .blocked-note{font-size:13px; color:var(--muted)}
 
 .reader{max-width:700px; margin:0 auto; padding:18px 0 56px}
-.back{display:inline-flex; gap:6px; align-items:center; font-size:14px; font-weight:600; text-decoration:none; color:var(--muted); padding:8px 0}
-.back:hover{color:var(--ink)}
+.back{position:sticky; top:calc(12px + env(safe-area-inset-top)); z-index:6; display:flex; width:max-content; gap:6px; align-items:center; font-size:15px; font-weight:700; text-decoration:none; color:var(--paper); background:var(--ink); padding:9px 16px 9px 13px; margin:6px 0 4px; border-radius:999px; box-shadow:0 4px 14px rgba(0,0,0,.18)}
+.back:hover{opacity:.9}
 .reader .kicker{display:block; margin-top:18px}
 .reader h1{font-family:var(--display); font-weight:700; font-size:clamp(30px,6vw,44px); line-height:1.1; margin:10px 0 14px; text-wrap:balance}
 .dek{font-family:var(--display); font-size:21px; line-height:1.45; opacity:.88; margin:0 0 18px; text-wrap:pretty}
