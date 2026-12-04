@@ -109,5 +109,5 @@ Cada noticia:
 1. Guarda la edición en `/tmp/edicion.json`.
 2. Mientras escribes, ejecuta `python3 scripts/publicar.py --comprobar /tmp/edicion.json`: no publica nada y te dice las noticias por sección, las citas por medio y por bloque, cuántas citas puede tener como máximo cada medio y qué falta para el equilibrio. Ajusta las fuentes con ese informe antes de publicar. Recuerda que las fuentes oficiales de `fuentes.json` no cuentan como citas de medios.
 3. Ejecuta `python3 scripts/publicar.py /tmp/edicion.json`. Si da errores, corrígelos y repite hasta que diga «Publicada».
-4. `git add -A ediciones fuentes.json && git commit -m "Edición <id>"` (con el usuario y el correo que tenga configurados la sesión) y `git push`. Si el push falla por cambios remotos, haz `git pull --rebase` y vuelve a intentarlo una vez.
+4. `git add -A ediciones n fuentes.json && git commit -m "Edición <id>"` (con el usuario y el correo que tenga configurados la sesión) y `git push`. Si el push falla por cambios remotos, haz `git pull --rebase` y vuelve a intentarlo una vez.
 5. Termina con una línea: id de la edición, número de noticias y titular más importante.

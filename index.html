@@ -560,11 +560,11 @@ footer a{font-weight:600; color:var(--ink)}
   }
 
   /* ---------- Compartir ---------- */
-  function baseUrl(){ return location.origin + location.pathname; }
+  function baseUrl(){ return location.origin + location.pathname.replace(/index\.html$/, ""); }
   function shareBtnHTML(kind, id, label){ return '<button type="button" class="sharebtn" data-share="' + kind + '"' + (id ? ' data-item="' + esc(id) + '"' : '') + '>' + SHARE + '<span>' + esc(label || "Compartir") + '</span></button>'; }
   function doShare(kind, id){
     var url = baseUrl(), title = "Criterio", text = "Noticias generadas por IA, a tu medida";
-    if (kind === "item"){ var f = findItem(id); if (!f) return; url += "#n/" + id; title = f.item.title; text = f.item.summary || ""; }
+    if (kind === "item"){ var f = findItem(id); if (!f) return; url += "n/" + id + ".html"; title = f.item.title; text = f.item.summary || ""; }
     if (navigator.share){ navigator.share({ title:title, text:text, url:url }).catch(function(){}); return; }
     (navigator.clipboard ? navigator.clipboard.writeText(url) : Promise.reject()).then(function(){ toast("Enlace copiado"); }, function(){ window.prompt("Copia este enlace:", url); });
   }

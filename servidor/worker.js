@@ -2,7 +2,8 @@
  * Criterio · sincronización anónima de perfiles con código de lector (Cloudflare Worker + D1).
  * Se despliega solo desde este repositorio (Workers Builds, carpeta servidor/).
  * Enlace D1: DB. Variables en el panel de Cloudflare: TELEGRAM_TOKEN (secreto) y TELEGRAM_CHAT
- * para avisar de cada sugerencia; ORIGENES opcional. Las sugerencias se leen en la consola de D1:
+ * para avisar de cada sugerencia; ORIGENES opcional; CLAVE_ESTADISTICAS (secreto, 12+ caracteres)
+ * para consultar el recuento de lectores en ?accion=estadisticas&clave=…. Las sugerencias se leen en la consola de D1:
  * SELECT * FROM opiniones ORDER BY id DESC
  */
 const ALFABETO = "23456789ABCDEFGHJKMNPQRSTUVWXYZ"; 
@@ -56,18 +57,26 @@ body: JSON.stringify({ chat_id: env.TELEGRAM_CHAT, text: texto })
 return r.ok;
 }
 
+// Cifras agregadas de uso (sin datos de ningún lector concreto)
+async function cifras(db) {
+const t = ahora(), dia = 86400;
+const uno = (sql, ...args) => db.prepare(sql).bind(...args).first("n");
+return {
+activos1: await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - dia),
+activos7: await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - 7 * dia),
+activos30: await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - 30 * dia),
+nuevos: await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", t - dia),
+nuevos7: await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", t - 7 * dia),
+total: await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", 0),
+sugerencias: await uno("SELECT COUNT(*) AS n FROM opiniones WHERE recibido >= ?", t - dia)
+};
+}
+
 // Resumen diario de uso, enviado por Telegram (programado en wrangler.toml)
 async function resumenDiario(env) {
 const db = env.DB;
 await asegurarEsquema(db);
-const t = ahora(), dia = 86400;
-const uno = (sql, ...args) => db.prepare(sql).bind(...args).first("n");
-const activos1 = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - dia);
-const activos7 = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - 7 * dia);
-const activos30 = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE accedido >= ?", t - 30 * dia);
-const nuevos = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", t - dia);
-const total = await uno("SELECT COUNT(*) AS n FROM perfiles WHERE creado >= ?", 0);
-const sugerencias = await uno("SELECT COUNT(*) AS n FROM opiniones WHERE recibido >= ?", t - dia);
+const { activos1, activos7, activos30, nuevos, total, sugerencias } = await cifras(db);
 const salto = String.fromCharCode(10);
 const texto = [
 "Criterio · últimas 24 horas",
@@ -140,6 +149,15 @@ db.prepare("DELETE FROM versiones WHERE codigo = ? AND id NOT IN (SELECT id FROM
 ];
 
 if (accion === "estado") return { ok: true, servicio: "criterio-sync", version: 1 };
+
+// Recuento de lectores para el responsable: ?accion=estadisticas&clave=… (variable CLAVE_ESTADISTICAS).
+// Sin la variable definida, no existe.
+if (accion === "estadisticas") {
+const clave = url.searchParams.get("clave") || "";
+if (!env.CLAVE_ESTADISTICAS || env.CLAVE_ESTADISTICAS.length < 12) fallar(404, "no_existe");
+if ((await sha256(clave)) !== (await sha256(env.CLAVE_ESTADISTICAS))) { await contar("fallos", LIMITES.fallos); fallar(403, "clave_incorrecta"); }
+return Object.assign({ ok: true, generado: new Date().toISOString() }, await cifras(db));
+}
 
 if (accion === "crear" && post) {
 await contar("altas", LIMITES.altas);

@@ -3,11 +3,14 @@
 
 Uso: python3 scripts/publicar.py ruta/a/edicion.json
      python3 scripts/publicar.py --comprobar ruta/a/edicion.json   (solo informa, no publica)
+     python3 scripts/publicar.py --paginas                         (solo regenera n/)
 
 - Comprueba el formato contra taxonomia.json.
 - Exige al menos 2 fuentes https de dominios distintos por noticia.
 - Copia la edición a ediciones/<id>.json, actualiza ediciones/index.json
   y borra las ediciones que quedan fuera de las MAX_EDICIONES más recientes.
+- Genera n/<id>.html por noticia: una página mínima con el titular y la entradilla
+  (para la vista previa al compartir en WhatsApp, redes…) que redirige a la web.
 Sale con código 1 y la lista de errores si algo no cuadra.
 """
 import json
@@ -19,6 +22,8 @@ from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parent.parent
 EDICIONES = ROOT / "ediciones"
+PAGINAS = ROOT / "n"
+SITIO = "https://donjavier72.github.io/criterio/"
 MAX_EDICIONES = 14
 ID_RE = re.compile(r"^[a-z0-9-]+$")
 
@@ -158,8 +163,69 @@ def comprobar(ed, tax):
     sys.exit(1 if errores else 0)
 
 
+PLANTILLA = """<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{t} · Criterio</title>
+<meta name="description" content="{d}">
+<meta name="robots" content="noindex">
+<link rel="canonical" href="{u}">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="Criterio">
+<meta property="og:locale" content="es_ES">
+<meta property="og:title" content="{t}">
+<meta property="og:description" content="{d}">
+<meta property="og:url" content="{u}">
+<meta name="twitter:card" content="summary">
+<meta name="twitter:title" content="{t}">
+<meta name="twitter:description" content="{d}">
+<meta http-equiv="refresh" content="0; url=../#n/{id}">
+<script>location.replace("../#n/{id}");</script>
+</head>
+<body style="font-family:system-ui,sans-serif;max-width:640px;margin:40px auto;padding:0 16px">
+<p><a href="../#n/{id}">{t}</a></p>
+<p>{d}</p>
+<p><small>Texto generado por IA en Criterio, sin revisión humana.</small></p>
+</body>
+</html>
+"""
+
+
+def paginas():
+    """Regenera n/ con una página por noticia de las ediciones guardadas y borra las demás."""
+    from html import escape
+    idx_path = EDICIONES / "index.json"
+    eds = json.loads(idx_path.read_text(encoding="utf-8")).get("editions", []) if idx_path.exists() else []
+    PAGINAS.mkdir(exist_ok=True)
+    validas = set()
+    for e in eds:
+        f = ROOT / e["file"]
+        if not f.exists():
+            continue
+        for it in json.loads(f.read_text(encoding="utf-8")).get("items", []):
+            if not ID_RE.match(str(it.get("id", ""))):
+                continue
+            nombre = f"{it['id']}.html"
+            validas.add(nombre)
+            (PAGINAS / nombre).write_text(PLANTILLA.format(
+                t=escape(it.get("title", "")), d=escape(it.get("summary", "")),
+                u=f"{SITIO}n/{nombre}", id=it["id"]), encoding="utf-8")
+    borradas = 0
+    for f in PAGINAS.glob("*.html"):
+        if f.name not in validas:
+            f.unlink()
+            borradas += 1
+    return len(validas), borradas
+
+
 def main():
     args = sys.argv[1:]
+    if args == ["--paginas"]:
+        n, b = paginas()
+        print(f"Páginas de noticias: {n} (borradas {b})")
+        return
     modo_comprobar = "--comprobar" in args
     args = [a for a in args if a != "--comprobar"]
     if len(args) != 1:
@@ -195,7 +261,8 @@ def main():
             f.unlink()
     idx = {"updatedAt": ed["createdAt"], "editions": conservar}
     idx_path.write_text(json.dumps(idx, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"Publicada {ed['id']}: {len(ed['items'])} noticias. Ediciones guardadas: {len(conservar)}. Borradas: {len(sobran)}.")
+    n, _ = paginas()
+    print(f"Publicada {ed['id']}: {len(ed['items'])} noticias. Ediciones guardadas: {len(conservar)}. Borradas: {len(sobran)}. Páginas para compartir: {n}.")
 
 
 if __name__ == "__main__":
