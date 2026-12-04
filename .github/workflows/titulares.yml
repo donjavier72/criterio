@@ -1,0 +1,35 @@
+name: Recolectar titulares
+
+# Antes de cada edición (5:32, 12:32 y 19:32 en Madrid). GitHub usa UTC y puede retrasar
+# las ejecuciones programadas, así que se lanza dos veces por edición: una vale en invierno
+# (UTC+1) y otra en verano (UTC+2).
+on:
+  schedule:
+    - cron: "5 3,4,10,11,17,18 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: titulares
+  cancel-in-progress: true
+
+jobs:
+  recolectar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Recolectar
+        run: python3 scripts/recolectar.py /tmp/titulares.json
+      # Se publica en una rama aparte, siempre con un único commit, para no llenar main
+      # de commits ni volver a desplegar la web cada vez.
+      - name: Subir a la rama titulares
+        run: |
+          cd /tmp && rm -rf out && mkdir out && cd out
+          git init -q -b titulares
+          cp /tmp/titulares.json .
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" add titulares.json
+          git -c user.name="github-actions" -c user.email="github-actions@users.noreply.github.com" commit -q -m "Titulares $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -q -f "https://x-access-token:${{ secrets.GITHUB_TOKEN }}@github.com/${{ github.repository }}.git" titulares
