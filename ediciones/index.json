@@ -1,6 +1,13 @@
 {
- "updatedAt": "2026-12-04T05:52:32Z",
+ "updatedAt": "2026-12-04T11:47:52Z",
  "editions": [
+  {
+   "id": "2026-12-04-mediodia",
+   "label": "Edición del mediodía",
+   "createdAt": "2026-12-04T11:47:52Z",
+   "file": "ediciones/2026-12-04-mediodia.json",
+   "count": 25
+  },
   {
    "id": "2026-12-04-manana",
    "label": "Edición de la mañana",
