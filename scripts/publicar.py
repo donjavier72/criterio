@@ -2,6 +2,7 @@
 """Valida una edición de Criterio y la publica en ediciones/.
 
 Uso: python3 scripts/publicar.py ruta/a/edicion.json
+     python3 scripts/publicar.py --comprobar ruta/a/edicion.json   (solo informa, no publica)
 
 - Comprueba el formato contra taxonomia.json.
 - Exige al menos 2 fuentes https de dominios distintos por noticia.
@@ -89,17 +90,17 @@ def validar(ed, tax):
     return errores
 
 
-def equilibrio(items):
-    """Tope del 15% por medio y equilibrio entre líneas editoriales (ver GENERACION.md)."""
+def recuento(items):
+    """Citas por medio (sin fuentes oficiales) y por línea editorial."""
+    from collections import Counter
+    medios, bloques = Counter(), Counter()
     f = ROOT / "fuentes.json"
     if not f.exists():
-        return []
+        return medios, bloques
     datos = json.loads(f.read_text(encoding="utf-8"))
     lineas = datos.get("lineas_editoriales", {})
     oficiales = {d.split("/")[0] for d in datos.get("funcionan", {}).get("oficiales", [])}
     bloque_de = {d: b for b, ds in lineas.items() for d in ds}
-    from collections import Counter
-    medios, bloques = Counter(), Counter()
     for it in items:
         for s in it.get("sources", []) if isinstance(it.get("sources"), list) else []:
             d = dominio(s.get("url", "")) if isinstance(s, dict) else ""
@@ -108,6 +109,12 @@ def equilibrio(items):
             medios[d] += 1
             if d in bloque_de:
                 bloques[bloque_de[d]] += 1
+    return medios, bloques
+
+
+def equilibrio(items):
+    """Tope del 15% por medio y equilibrio entre líneas editoriales (ver GENERACION.md)."""
+    medios, bloques = recuento(items)
     errores = []
     total = sum(medios.values())
     if total:
@@ -120,12 +127,48 @@ def equilibrio(items):
     return errores
 
 
+MINIMOS = {"espana": 2, "internacional": 2, "economia": 2, "tecnologia": 2, "deportes": 2, "madrid": 2}
+
+
+def comprobar(ed, tax):
+    """Informe para ir ajustando la edición mientras se escribe. No publica nada."""
+    from collections import Counter
+    items = ed.get("items", []) if isinstance(ed.get("items"), list) else []
+    medios, bloques = recuento(items)
+    total = sum(medios.values())
+    tope = int(total * 0.15)
+    print(f"Noticias: {len(items)} (objetivo 25-30)")
+    por_seccion = Counter(it.get("section") for it in items)
+    faltan = []
+    for s in tax["sections"]:
+        n, minimo = por_seccion.get(s["id"], 0), MINIMOS.get(s["id"], 1)
+        marca = "" if n >= minimo else f"   <- faltan {minimo - n}"
+        if marca:
+            faltan.append(s["id"])
+        print(f"  {s['label']:<24} {n}{marca}")
+    print(f"\nCitas de medios (sin oficiales): {total}. Máximo por medio: {tope}")
+    for d, n in medios.most_common():
+        print(f"  {d:<28} {n:>2}{'   <- pasa del 15%' if total and n / total > 0.15 else ''}")
+    pro, con = bloques.get("progresista", 0), bloques.get("conservadora", 0)
+    print(f"\nProgresista {pro} · conservadora {con}. Con {max(pro, con)} en un bloque, el otro necesita al menos {-(-max(pro, con) * 4 // 5)}.")
+    errores = validar(ed, tax)
+    print("\n" + ("Errores que impedirían publicar:\n - " + "\n - ".join(errores) if errores else "Sin errores: se puede publicar."))
+    if faltan:
+        print("Aviso: secciones por debajo del mínimo de GENERACION.md: " + ", ".join(faltan))
+    sys.exit(1 if errores else 0)
+
+
 def main():
-    if len(sys.argv) != 2:
+    args = sys.argv[1:]
+    modo_comprobar = "--comprobar" in args
+    args = [a for a in args if a != "--comprobar"]
+    if len(args) != 1:
         print(__doc__)
         sys.exit(2)
     tax = json.loads((ROOT / "taxonomia.json").read_text(encoding="utf-8"))
-    ed = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))
+    ed = json.loads(Path(args[0]).read_text(encoding="utf-8"))
+    if modo_comprobar:
+        comprobar(ed, tax)
     errores = validar(ed, tax)
     if errores:
         print("NO PUBLICADA. Errores:")

@@ -19,6 +19,12 @@ Criterio es un periódico **público**, generado por IA y **sin revisión humana
 ## 3. Investiga
 
 - Herramientas: **solo** WebSearch y WebFetch. No uses Firecrawl ni otras herramientas de pago aunque estén conectadas. Si un medio devuelve SITE_BLOCKED, no lo sortees: usa otras fuentes.
+- **Cómo se trabaja con eficacia (aprendido el 4-12-2026):**
+  - WebSearch devuelve solo titulares y URL, sin texto. Sirve para descubrir noticias y encontrar segundas fuentes, pero **nunca para redactar**: cada dato tiene que salir de una página leída con WebFetch.
+  - Si la sesión no tiene WebFetch, usa subagentes de lectura web. Agrupa las lecturas: un subagente por bloque temático con 8-15 URL, varios a la vez, y pídeles un resumen factual de cada artículo (hechos, fechas, cifras, posturas y como mucho una cita breve), separando hechos de opinión. No lances un subagente por URL.
+  - Orden recomendado: (1) feeds, en un solo lote; (2) elegir unas 30 candidatas; (3) WebSearch con `allowed_domains` para buscar la segunda fuente de cada una, **empezando por los medios progresistas distintos de elDiario.es** (Público, infoLibre, elPlural), que es lo que más escasea; (4) un único lote de lecturas con todas las URL; (5) redactar.
+  - Descarta pronto las noticias con una sola fuente accesible: no gastes lecturas en ellas.
+  - Ojo con las URL de WebSearch: a veces son de años anteriores. Comprueba la fecha en la URL o en el artículo antes de usarla.
 - Busca por separado cada sección de la taxonomía. Por la mañana, prioriza lo ocurrido desde la tarde anterior y la agenda del día; al mediodía, la apertura de los mercados y la actualidad de la mañana; por la tarde, el cierre de los mercados y el balance del día.
 - Fuentes de referencia: EFE, Europa Press, RTVE, El País, El Mundo, El Confidencial, ABC, La Vanguardia, Expansión, Cinco Días, elDiario.es, Reuters, AP, BBC, y fuentes oficiales (BOE, INE, AEMET, Banco de España, organismos públicos). Para Madrid: Telemadrid, Comunidad y Ayuntamiento.
 - **Permisos denegados.** Si una lectura web se deniega por permisos, trátala como un medio bloqueado: no la reintentes, no pidas aprobación y sigue con otra fuente. La edición tiene que salir aunque falten algunas fuentes.
@@ -100,6 +106,7 @@ Cada noticia:
 ## 6. Publica
 
 1. Guarda la edición en `/tmp/edicion.json`.
-2. Ejecuta `python3 scripts/publicar.py /tmp/edicion.json`. Si da errores, corrígelos y repite hasta que diga «Publicada».
-3. `git add -A ediciones fuentes.json && git commit -m "Edición <id>"` (con el usuario y el correo que tenga configurados la sesión) y `git push`. Si el push falla por cambios remotos, haz `git pull --rebase` y vuelve a intentarlo una vez.
-4. Termina con una línea: id de la edición, número de noticias y titular más importante.
+2. Mientras escribes, ejecuta `python3 scripts/publicar.py --comprobar /tmp/edicion.json`: no publica nada y te dice las noticias por sección, las citas por medio y por bloque, cuántas citas puede tener como máximo cada medio y qué falta para el equilibrio. Ajusta las fuentes con ese informe antes de publicar. Recuerda que las fuentes oficiales de `fuentes.json` no cuentan como citas de medios.
+3. Ejecuta `python3 scripts/publicar.py /tmp/edicion.json`. Si da errores, corrígelos y repite hasta que diga «Publicada».
+4. `git add -A ediciones fuentes.json && git commit -m "Edición <id>"` (con el usuario y el correo que tenga configurados la sesión) y `git push`. Si el push falla por cambios remotos, haz `git pull --rebase` y vuelve a intentarlo una vez.
+5. Termina con una línea: id de la edición, número de noticias y titular más importante.
