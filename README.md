@@ -7,5 +7,6 @@ Periódico generado automáticamente por inteligencia artificial (Claude, de Ant
 - `ediciones/`: las ediciones publicadas (`index.json` + un JSON por edición; se guardan las 14 últimas).
 - `GENERACION.md`: instrucciones que sigue la tarea programada para escribir cada edición.
 - `scripts/publicar.py`: valida una edición y la publica en `ediciones/`.
+- `manifest.json`, `sw.js`, `assets/js/pwa.js` y `assets/icons/`: hacen la web instalable como app en el móvil (Android e iPhone) y permiten leer la última edición sin conexión. Si se cambia `sw.js`, hay que subir su `VERSION`.
 
 Tipografías Newsreader y Public Sans (SIL Open Font License), servidas desde el propio sitio. Código QR con [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT).

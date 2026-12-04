@@ -5,7 +5,15 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Criterio · Noticias generadas por IA, a tu medida</title>
 <meta name="description" content="Periódico generado automáticamente por inteligencia artificial a partir de fuentes públicas, que se adapta a los intereses de cada lector. Sin revisión humana.">
-<meta name="theme-color" content="#f2f3f0">
+<meta name="theme-color" content="#f2f3f0" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#101215" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Criterio">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <link rel="preload" href="assets/fonts/newsreader-latin-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 @font-face{font-family:"Newsreader";font-style:normal;font-weight:400;font-display:swap;src:url(assets/fonts/newsreader-latin-400-normal.woff2) format("woff2")}
@@ -225,6 +233,7 @@ footer a{font-weight:600; color:var(--ink)}
 <div id="dialog"></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <script src="assets/js/qrcode.js"></script>
+<script src="assets/js/pwa.js" defer></script>
 <script>
 (function(){
   "use strict";
