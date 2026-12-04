@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-03",
+ "actualizado": "2026-12-04",
  "nota": "Estado de acceso con WebFetch desde el entorno de tareas programadas. 'bloqueado' incluye SITE_BLOCKED y robots: no se sortea nunca. Ámbito acotado: los titulares salen solo de las portadas de 'principales'; el resto de 'funcionan' se usa solo para contrastar noticias concretas mediante WebSearch, no para leer portadas.",
  "principales": {
   "oficiales": [
@@ -60,7 +60,9 @@
    "anfac.com",
    "laliga.com",
    "rfef.es",
-   "realmadrid.com"
+   "realmadrid.com",
+   "eunavfor.eu",
+   "aisi.gov.uk"
   ],
   "referencia_espana": [
    "eldiario.es",
@@ -73,7 +75,8 @@
    "theobjective.com",
    "vozpopuli.com",
    "eldebate.com",
-   "libertaddigital.com"
+   "libertaddigital.com",
+   "elplural.com"
   ],
   "internacional": [
    "euronews.com",
@@ -126,7 +129,6 @@
  ],
  "por_probar": [
   "elsaltodiario.com",
-  "elplural.com",
   "elcorreo.com",
   "diariodesevilla.es",
   "elindependiente.com",
