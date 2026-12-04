@@ -1,9 +1,9 @@
 // Service worker de Criterio: hace la web instalable y permite leer sin conexión.
 // - Página, ediciones y JSON: primero la red (siempre la edición más reciente); la caché solo si no hay conexión.
-// - Tipografías, iconos y scripts: primero la caché (no cambian).
+// - Tipografías e iconos: primero la caché (no cambian). Los scripts van por red, para que lleguen los cambios.
 // - Peticiones a otros dominios (sincronización en Cloudflare, etc.): no se tocan.
 // Al cambiar este archivo, sube VERSION para que los lectores reciban la versión nueva.
-const VERSION = "v3";
+const VERSION = "v4";
 const BASE = "criterio-base-" + VERSION;
 const DATOS = "criterio-datos";
 const MAX_DATOS = 80;
@@ -39,7 +39,7 @@ self.addEventListener("activate", (e) => {
 });
 
 function estatico(url) {
-  return /\/assets\/(fonts|icons|js)\//.test(url.pathname);
+  return /\/assets\/(fonts|icons)\//.test(url.pathname);
 }
 
 async function recortar(cache) {

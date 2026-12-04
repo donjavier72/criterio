@@ -7,7 +7,23 @@
 <meta name="description" content="Periódico generado automáticamente por inteligencia artificial a partir de fuentes públicas, que se adapta a los intereses de cada lector. Sin revisión humana.">
 <meta name="theme-color" content="#f2f3f0" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#101215" media="(prefers-color-scheme: dark)">
-<link rel="manifest" href="manifest.json">
+<script>
+/* iPhone: la app de la pantalla de inicio no comparte datos con Safari. Para que herede el código de lector,
+   se pone en la dirección (?c=CÓDIGO) antes de que el lector la instale, y en iPhone no se enlaza el manifest
+   (Safari usaría su start_url, sin el código; con las etiquetas apple-* de abajo se instala igual). */
+(function(){
+  var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  if (ios){
+    var app = navigator.standalone === true || window.matchMedia("(display-mode: standalone)").matches;
+    if (!app) try {
+      var s = JSON.parse(localStorage.getItem("criterio.sync.v1") || "null");
+      if (s && s.code && location.search !== "?c=" + s.code) history.replaceState(null, "", location.pathname + "?c=" + encodeURIComponent(s.code) + location.hash);
+    } catch(e){}
+    return;
+  }
+  var l = document.createElement("link"); l.rel = "manifest"; l.href = "manifest.json"; document.head.appendChild(l);
+})();
+</script>
 <link rel="icon" type="image/png" sizes="192x192" href="assets/icons/icon-192.png">
 <link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">

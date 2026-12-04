@@ -17,9 +17,9 @@
   var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
   var safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|Instagram|FBAN|FBAV/.test(ua);
 
-  // En iPhone la app instalada no comparte datos con Safari. Para que herede el código de lector,
-  // se lleva en la dirección (?c=CÓDIGO), tanto en la página como en el manifest: según la versión de iOS
-  // se usa una u otra al «Añadir a pantalla de inicio». En Android no hace falta: comparten datos.
+  // En iPhone la app instalada no comparte datos con Safari. Para que herede el código de lector, se lleva
+  // en la dirección (?c=CÓDIGO); index.html ya lo pone al cargar y aquí se repite por si el código se crea después.
+  // En Android no hace falta: comparten datos.
   if (ios) {
     var puesto = null;
     var ponerCodigo = function () {
@@ -34,15 +34,6 @@
       puesto = code;
       var q = "?c=" + encodeURIComponent(code);
       if (location.search !== q) history.replaceState(history.state, "", location.pathname + q + location.hash);
-      var link = document.querySelector('link[rel="manifest"]');
-      if (link) {
-        fetch("manifest.json").then(function (r) { return r.json(); }).then(function (m) {
-          var base = new URL("./", location.href).href;
-          m.start_url = base + q; m.id = base; m.scope = base;
-          m.icons.forEach(function (i) { i.src = new URL(i.src, base).href; });
-          link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(m));
-        }).catch(function () {});
-      }
     };
     ponerCodigo();
     window.addEventListener("hashchange", ponerCodigo);
