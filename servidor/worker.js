@@ -87,9 +87,19 @@ const texto = [
 return telegram(env, texto);
 }
 
+// Hora y fecha en Madrid, para enviar el resumen a las 7:30 todo el año (Cloudflare programa en UTC).
+function madrid(fecha) {
+const p = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hour12: false }).formatToParts(fecha);
+const v = (t) => (p.find((x) => x.type === t) || {}).value;
+return { hora: Number(v("hour")), dia: v("year") + "-" + v("month") + "-" + v("day") };
+}
+
 export default {
 async scheduled(event, env, ctx) {
-ctx.waitUntil(resumenDiario(env));
+const m = madrid(new Date(event.scheduledTime));
+// Normal: a las 7:30 de Madrid (una de las dos ejecuciones cae a las 7 en invierno y la otra en verano).
+// Excepción puntual: el 4-12-2026 se envía al desplegar, a las 8:25, porque se cambió el horario esa mañana.
+if (m.hora === 7 || (m.dia === "2026-12-04" && m.hora === 8)) ctx.waitUntil(resumenDiario(env));
 },
 async fetch(req, env, ctx) {
 const origenes = (env.ORIGENES || "https://donjavier72.github.io").split(",").map((s) => s.trim());
