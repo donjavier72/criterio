@@ -667,6 +667,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (!p.n) out.push("Aún no has valorado ninguna noticia. Cada «Más así» o «Menos así» ajusta la siguiente portada, y también aprendo de lo que abres y lees hasta el final.");
     return out;
   }
+  var TIEMPOS = [["8", "Unos 5 minutos", "Una portada corta, de unas 8 noticias."], ["15", "Unos 15 minutos", "Unas 15 noticias."], ["0", "Lo quiero todo", "Todas las noticias de la edición, ordenadas para ti."]];
   var NIVELES = [["Nada", -2.5], ["Poco", -1], ["Normal", 0.5], ["Bastante", 2], ["Mucho", 3.5]];
   function nivelDe(v){ var best = 0; NIVELES.forEach(function(n, i){ if (Math.abs(v - n[1]) < Math.abs(v - NIVELES[best][1])) best = i; }); return best; }
   function prefRow(key, label, sub){
@@ -687,7 +688,8 @@ footer a{font-weight:600; color:var(--ink)}
     if (!S.profile) return '<section class="page"><a class="back" href="#">← Portada</a><h1>Aún no tienes perfil</h1><p><a class="btn" href="#bienvenida">Hacer el test</a></p></section>';
     var h = '<section class="page"><a class="back" href="#">← Portada</a><h1>Lo que voy aprendiendo de ti</h1>' +
       '<p class="lead-p">' + (S.profile.n === 1 ? "Llevas 1 noticia valorada." : "Llevas " + (S.profile.n || 0) + " noticias valoradas.") + (SY.code ? " Se guarda con tu código de lector, sin datos personales." : " Todo esto se guarda solo en este navegador.") + '</p>' +
-      '<div class="learned">' + learnedText().map(function(p){ return '<p>' + esc(p) + '</p>'; }).join("") + '</div>';
+      '<h2>¿Cuánto tiempo sueles tener?</h2><p class="hint">Decide cuántas noticias tiene tu portada. Puedes cambiarlo cuando quieras.</p>' + optionsHTML("pl", String(S.profile.t.l || 0), TIEMPOS) +
+      '<h2>Lo que he aprendido</h2><div class="learned">' + learnedText().map(function(p){ return '<p>' + esc(p) + '</p>'; }).join("") + '</div>';
     h += '<h2>Ajusta tus intereses</h2><p class="hint">Cambia a mano cuánto te interesa cada sección o tema. Lo que valores y leas después lo seguirá afinando. Los cambios se ven en tu portada al volver a ella.</p>';
     h += '<h3 class="step-n" style="margin:18px 0 6px">Secciones</h3><ul class="prefs">' + S.tax.sections.map(function(sec){ return prefRow("s." + sec.id, sec.label); }).join("") + '</ul>';
     var tops = S.tax.topics.filter(function(tp){ return S.profile.t.k.indexOf(tp.id) >= 0 || S.profile.l["k." + tp.id] !== undefined; });
@@ -768,7 +770,7 @@ footer a{font-weight:600; color:var(--ink)}
     } else if (q.step === 3){
       h += '<h1>¿Qué ámbito prefieres?</h1>' + optionsHTML("qa", q.a, [["es", "Sobre todo España", "Lo nacional primero, lo internacional cuando importa."], ["int", "Sobre todo internacional", "Más mundo y menos política doméstica."], ["eq", "Equilibrado", "Lo más relevante, venga de donde venga."], ["mad", "Con atención a Madrid", "Lo de la Comunidad de Madrid, arriba."]]);
     } else if (q.step === 4){
-      h += '<h1>¿Cuánto tiempo sueles tener?</h1>' + optionsHTML("ql", String(q.l), [["8", "Unos 5 minutos", "Una portada corta, de unas 8 noticias."], ["15", "Unos 15 minutos", "Unas 15 noticias."], ["0", "Lo quiero todo", "Todas las noticias de la edición, ordenadas para ti."]]);
+      h += '<h1>¿Cuánto tiempo sueles tener?</h1>' + optionsHTML("ql", String(q.l), TIEMPOS);
     } else if (q.step === 5){
       h += '<h1>¿Te sorprendemos de vez en cuando?</h1><p class="hint">Son noticias de temas que no has elegido, marcadas como «Para descubrir». Si las puntúas bien, pasarán a ser parte de lo tuyo.</p>' + optionsHTML("qd", String(q.d), [["0", "No, gracias", "Solo lo que he elegido."], ["1", "Un poco", "Alguna noticia de otros temas en cada edición."], ["2", "Bastante", "Más variedad para descubrir cosas nuevas."]]);
     }
@@ -844,6 +846,13 @@ footer a{font-weight:600; color:var(--ink)}
     if ((el = t.closest("[data-qk]"))){ toggle(quizState().k, el.getAttribute("data-qk")); render(); return; }
     if ((el = t.closest("[data-qa]"))){ quizState().a = el.getAttribute("data-qa"); render(); return; }
     if ((el = t.closest("[data-ql]"))){ quizState().l = Number(el.getAttribute("data-ql")); render(); return; }
+    if ((el = t.closest("[data-pl]"))){
+      if (!S.profile) return;
+      var y2 = window.scrollY, l = Number(el.getAttribute("data-pl")); S.profile.t.l = l; S.showAll = false;
+      refreeze(); saveProfile(); render(); window.scrollTo(0, y2);
+      toast(l ? "Tu portada tendrá unas " + l + " noticias" : "Tu portada tendrá todas las noticias");
+      return;
+    }
     if ((el = t.closest("[data-qd]"))){ quizState().d = Number(el.getAttribute("data-qd")); render(); return; }
     if ((el = t.closest("[data-ban]"))){ ev.preventDefault(); S.banOpen = el.getAttribute("data-ban"); render(); return; }
     if (t.closest("[data-ban-cancel]")){ S.banOpen = null; render(); return; }
