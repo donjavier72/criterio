@@ -27,6 +27,8 @@ ROOT = Path(__file__).resolve().parent.parent
 UA = "CriterioBot/1.0 (+https://donjavier72.github.io/criterio/)"
 MAX_POR_MEDIO = 60
 TIMEOUT = 20
+# Tramos de URL que no son noticias (juegos, autores, etiquetas, suscripciones…).
+NO_NOTICIA = re.compile(r"/(juegos|autor|autores|author|temas|tag|tags|etiqueta|etiquetas|newsletter|newsletters|suscri\w*|podcasts?|videos?|horoscopo|loterias?|branded|patrocinado|servicios|tienda)(/|$)", re.I)
 
 
 def dominio(url):
@@ -53,6 +55,7 @@ def descargar(url):
 def limpio(texto, n=300):
     t = re.sub(r"<[^>]+>", " ", unescape(texto or ""))
     t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"^\d{1,2}:\d{2}\s*h?\s+", "", t)
     return t if len(t) <= n else t[: n - 1].rsplit(" ", 1)[0] + "…"
 
 
@@ -129,15 +132,17 @@ def leer_portada(datos, cs, base):
             continue
         if urlparse(url).path.count("/") < 2 and not re.search(r"\d{5,}", url):
             continue
+        if NO_NOTICIA.search(urlparse(url).path):
+            continue
         vistos.add(url)
         m = re.search(r"(20\d\d)[/-]?(\d\d)[/-]?(\d\d)", url)
         d = None
         if m:
             try:
-                d = datetime(int(m[1]), int(m[2]), int(m[3]), 12, tzinfo=timezone.utc)
+                d = datetime(int(m[1]), int(m[2]), int(m[3]), tzinfo=timezone.utc)
             except ValueError:
                 d = None
-        out.append({"titulo": texto, "url": url, "fecha": d, "entradilla": ""})
+        out.append({"titulo": texto, "url": url, "fecha": d, "entradilla": "", "fecha_aprox": True})
         if len(out) >= MAX_POR_MEDIO:
             break
     return out
@@ -167,11 +172,13 @@ def main():
                 datos, cs = descargar(url)
                 res = leer_rss(datos) if f["tipo"] == "rss" else leer_portada(datos, cs, url)
             except Exception as e:
-                estado["estado"] = f"error: {type(e).__name__}"
+                estado["estado"] = f"error: {type(e).__name__} {getattr(e, 'code', '')}".strip()
                 continue
             estado.update(url=url, estado="ok")
             for r in res:
-                if r["fecha"] is not None and r["fecha"] < limite:
+                # En portadas la fecha sale de la URL (solo el día): se compara con un día de margen.
+                margen = timedelta(days=1) if r.get("fecha_aprox") else timedelta(0)
+                if r["fecha"] is not None and r["fecha"] + margen < limite:
                     continue
                 r["fecha"] = r["fecha"].strftime("%Y-%m-%dT%H:%M:%SZ") if r["fecha"] else None
                 items.append(dict(r, medio=f["medio"], linea=f.get("linea", "")))

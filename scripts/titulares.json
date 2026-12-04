@@ -1,26 +1,177 @@
 {
  "nota": "Fuentes del recolector de titulares (scripts/recolectar.py). Solo medios que funcionan en fuentes.json: nunca añadas aquí uno de 'bloqueados'. 'urls' admite alternativas: se usa la primera que responda. 'tipo' es 'rss' o 'portada' (extrae los enlaces de la página principal).",
  "fuentes": [
-  {"medio": "elDiario.es", "linea": "progresista", "tipo": "rss", "urls": ["https://www.eldiario.es/rss/"]},
-  {"medio": "Público", "linea": "progresista", "tipo": "rss", "urls": ["https://www.publico.es/rss/", "https://www.publico.es/rss"]},
-  {"medio": "infoLibre", "linea": "progresista", "tipo": "rss", "urls": ["https://www.infolibre.es/rss/", "https://www.infolibre.es/rss"]},
-  {"medio": "El Plural", "linea": "progresista", "tipo": "rss", "urls": ["https://www.elplural.com/rss", "https://www.elplural.com/feed"]},
-  {"medio": "El Salto", "linea": "progresista", "tipo": "rss", "urls": ["https://www.elsaltodiario.com/general/feed", "https://www.elsaltodiario.com/rss"]},
-  {"medio": "El Español", "linea": "conservadora", "tipo": "rss", "urls": ["https://www.elespanol.com/rss/"]},
-  {"medio": "The Objective", "linea": "conservadora", "tipo": "rss", "urls": ["https://theobjective.com/feed/"]},
-  {"medio": "Vozpópuli", "linea": "conservadora", "tipo": "portada", "urls": ["https://www.vozpopuli.com/"]},
-  {"medio": "El Debate", "linea": "conservadora", "tipo": "portada", "urls": ["https://www.eldebate.com/"]},
-  {"medio": "Libertad Digital", "linea": "conservadora", "tipo": "portada", "urls": ["https://www.libertaddigital.com/"]},
-  {"medio": "Telemadrid", "linea": "neutra", "tipo": "rss", "urls": ["https://www.telemadrid.es/rss/"]},
-  {"medio": "Euronews", "linea": "neutra", "tipo": "rss", "urls": ["https://es.euronews.com/rss"]},
-  {"medio": "La Moncloa", "linea": "oficial", "tipo": "rss", "urls": ["https://www.lamoncloa.gob.es/Paginas/rss.aspx"]},
-  {"medio": "Comisión Europea", "linea": "oficial", "tipo": "rss", "urls": ["https://ec.europa.eu/commission/presscorner/api/rss?language=ES"]},
-  {"medio": "Comunidad de Madrid", "linea": "oficial", "tipo": "portada", "urls": ["https://www.comunidad.madrid/gobierno/actualidad"]},
-  {"medio": "Xataka", "linea": "neutra", "tipo": "rss", "urls": ["https://www.xataka.com/feedburner.xml", "https://www.xataka.com/index.xml"]},
-  {"medio": "Híbridos y Eléctricos", "linea": "neutra", "tipo": "rss", "urls": ["https://www.hibridosyelectricos.com/rss", "https://www.hibridosyelectricos.com/feed"]},
-  {"medio": "Motor16", "linea": "neutra", "tipo": "rss", "urls": ["https://www.motor16.com/feed/"]},
-  {"medio": "Redacción Médica", "linea": "neutra", "tipo": "portada", "urls": ["https://www.redaccionmedica.com/"]},
-  {"medio": "ConSalud", "linea": "neutra", "tipo": "portada", "urls": ["https://www.consalud.es/"]},
-  {"medio": "Bolsamanía", "linea": "neutra", "tipo": "portada", "urls": ["https://www.bolsamania.com/"]}
+  {
+   "medio": "elDiario.es",
+   "linea": "progresista",
+   "tipo": "rss",
+   "urls": [
+    "https://www.eldiario.es/rss/"
+   ]
+  },
+  {
+   "medio": "Público",
+   "linea": "progresista",
+   "tipo": "portada",
+   "urls": [
+    "https://www.publico.es/"
+   ]
+  },
+  {
+   "medio": "infoLibre",
+   "linea": "progresista",
+   "tipo": "rss",
+   "urls": [
+    "https://www.infolibre.es/rss/",
+    "https://www.infolibre.es/rss"
+   ]
+  },
+  {
+   "medio": "El Plural",
+   "linea": "progresista",
+   "tipo": "portada",
+   "urls": [
+    "https://www.elplural.com/"
+   ]
+  },
+  {
+   "medio": "El Salto",
+   "linea": "progresista",
+   "tipo": "rss",
+   "urls": [
+    "https://www.elsaltodiario.com/general/feed",
+    "https://www.elsaltodiario.com/rss"
+   ]
+  },
+  {
+   "medio": "El Español",
+   "linea": "conservadora",
+   "tipo": "rss",
+   "urls": [
+    "https://www.elespanol.com/rss/"
+   ]
+  },
+  {
+   "medio": "The Objective",
+   "linea": "conservadora",
+   "tipo": "rss",
+   "urls": [
+    "https://theobjective.com/feed/"
+   ]
+  },
+  {
+   "medio": "Vozpópuli",
+   "linea": "conservadora",
+   "tipo": "portada",
+   "urls": [
+    "https://www.vozpopuli.com/"
+   ]
+  },
+  {
+   "medio": "El Debate",
+   "linea": "conservadora",
+   "tipo": "portada",
+   "urls": [
+    "https://www.eldebate.com/"
+   ]
+  },
+  {
+   "medio": "Libertad Digital",
+   "linea": "conservadora",
+   "tipo": "portada",
+   "urls": [
+    "https://www.libertaddigital.com/"
+   ]
+  },
+  {
+   "medio": "Telemadrid",
+   "linea": "neutra",
+   "tipo": "rss",
+   "urls": [
+    "https://www.telemadrid.es/rss/"
+   ]
+  },
+  {
+   "medio": "Euronews",
+   "linea": "neutra",
+   "tipo": "rss",
+   "urls": [
+    "https://es.euronews.com/rss"
+   ]
+  },
+  {
+   "medio": "La Moncloa",
+   "linea": "oficial",
+   "tipo": "rss",
+   "urls": [
+    "https://www.lamoncloa.gob.es/Paginas/rss.aspx"
+   ]
+  },
+  {
+   "medio": "Comisión Europea",
+   "linea": "oficial",
+   "tipo": "rss",
+   "urls": [
+    "https://ec.europa.eu/commission/presscorner/api/rss?language=ES"
+   ]
+  },
+  {
+   "medio": "Comunidad de Madrid",
+   "linea": "oficial",
+   "tipo": "portada",
+   "urls": [
+    "https://www.comunidad.madrid/noticias",
+    "https://www.comunidad.madrid/"
+   ]
+  },
+  {
+   "medio": "Xataka",
+   "linea": "neutra",
+   "tipo": "rss",
+   "urls": [
+    "https://www.xataka.com/feedburner.xml",
+    "https://www.xataka.com/index.xml"
+   ]
+  },
+  {
+   "medio": "Híbridos y Eléctricos",
+   "linea": "neutra",
+   "tipo": "portada",
+   "urls": [
+    "https://www.hibridosyelectricos.com/"
+   ]
+  },
+  {
+   "medio": "Motor16",
+   "linea": "neutra",
+   "tipo": "rss",
+   "urls": [
+    "https://www.motor16.com/feed/"
+   ]
+  },
+  {
+   "medio": "Redacción Médica",
+   "linea": "neutra",
+   "tipo": "portada",
+   "urls": [
+    "https://www.redaccionmedica.com/"
+   ]
+  },
+  {
+   "medio": "ConSalud",
+   "linea": "neutra",
+   "tipo": "portada",
+   "urls": [
+    "https://www.consalud.es/"
+   ]
+  },
+  {
+   "medio": "Bolsamanía",
+   "linea": "neutra",
+   "tipo": "portada",
+   "urls": [
+    "https://www.bolsamania.com/"
+   ]
+  }
  ]
 }
