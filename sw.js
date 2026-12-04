@@ -3,7 +3,7 @@
 // - Tipografías, iconos y scripts: primero la caché (no cambian).
 // - Peticiones a otros dominios (sincronización en Cloudflare, etc.): no se tocan.
 // Al cambiar este archivo, sube VERSION para que los lectores reciban la versión nueva.
-const VERSION = "v2";
+const VERSION = "v3";
 const BASE = "criterio-base-" + VERSION;
 const DATOS = "criterio-datos";
 const MAX_DATOS = 80;

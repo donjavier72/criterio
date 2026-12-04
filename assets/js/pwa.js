@@ -53,7 +53,6 @@
     try { var t = +localStorage.getItem(KEY); return t && Date.now() - t < 30 * 86400000; } catch (e) { return false; }
   }
   function marcarCerrado() { try { localStorage.setItem(KEY, String(Date.now())); } catch (e) {} }
-  if (cerradoReciente()) return;
 
   var css = document.createElement("style");
   css.textContent =
@@ -68,7 +67,10 @@
     ".instalar svg{width:16px; height:16px; vertical-align:-3px}";
   document.head.appendChild(css);
 
+  var aviso = null;
+  function quitar() { if (aviso) { aviso.remove(); aviso = null; } }
   function mostrar(html, conBoton, alInstalar) {
+    quitar();
     var d = document.createElement("div");
     d.className = "instalar";
     d.setAttribute("role", "dialog");
@@ -76,30 +78,45 @@
     d.innerHTML = '<img src="assets/icons/icon-192.png" alt=""><p>' + html + "</p>" +
       (conBoton ? '<button class="btn" type="button">Instalar</button>' : "") +
       '<button class="x" type="button" aria-label="Cerrar">×</button>';
-    d.querySelector(".x").onclick = function () { marcarCerrado(); d.remove(); };
-    if (conBoton) d.querySelector(".btn").onclick = function () { d.remove(); alInstalar(); };
+    d.querySelector(".x").onclick = function () { marcarCerrado(); quitar(); };
+    if (conBoton) d.querySelector(".btn").onclick = function () { quitar(); alInstalar(); };
     document.body.appendChild(d);
-    return d;
+    aviso = d;
   }
 
-  // Android, Chrome y Edge
-  var aviso = null;
+  var compartir = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+    '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
+  var evento = null; // aviso nativo de instalación (Android, Chrome, Edge)
+
+  function instalarNativo() {
+    var e = evento; evento = null;
+    e.prompt();
+    e.userChoice.then(function (r) { if (r.outcome !== "accepted") marcarCerrado(); });
+  }
+  // Muestra el aviso adecuado para este navegador. Lo usan el aviso automático y el enlace del pie.
+  function ofrecer(desdeEnlace) {
+    if (evento) return mostrar("<b>Instala Criterio</b> en tu móvil y ábrelo como una app más.", true, instalarNativo);
+    if (ios && safari) return mostrar("<b>Instala Criterio</b>: toca " + compartir + " Compartir y luego «Añadir a pantalla de inicio».", false);
+    if (ios) return mostrar("<b>Instala Criterio</b>: abre esta página en <b>Safari</b>, toca " + compartir + " Compartir y luego «Añadir a pantalla de inicio».", false);
+    if (desdeEnlace) mostrar("<b>Instala Criterio</b>: en el menú del navegador (⋮), elige «Instalar app» o «Añadir a pantalla de inicio».", false);
+  }
+
   window.addEventListener("beforeinstallprompt", function (e) {
     e.preventDefault();
-    if (aviso) return;
-    aviso = mostrar("<b>Instala Criterio</b> en tu móvil y ábrelo como una app más.", true, function () {
-      e.prompt();
-      e.userChoice.then(function (r) { if (r.outcome !== "accepted") marcarCerrado(); });
-    });
+    evento = e;
+    if (!cerradoReciente()) ofrecer(false);
   });
-  window.addEventListener("appinstalled", function () { if (aviso) aviso.remove(); });
+  window.addEventListener("appinstalled", function () { evento = null; quitar(); var l = document.getElementById("instlink"); if (l) l.hidden = true; });
 
-  // iPhone y iPad en Safari (no tienen aviso propio)
-  if (ios && safari) {
-    var compartir = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-      '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
-    setTimeout(function () {
-      mostrar("<b>Instala Criterio</b>: toca " + compartir + " Compartir y luego «Añadir a pantalla de inicio».", false);
-    }, 1500);
+  // Enlace permanente «Instalar como app» en el pie, por si el lector cerró el aviso
+  function enlazar() {
+    var l = document.getElementById("instlink");
+    if (!l) return;
+    l.hidden = false;
+    l.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); ofrecer(true); });
   }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", enlazar); else enlazar();
+
+  // iPhone y iPad en Safari no tienen aviso propio: se muestra el nuestro
+  if (ios && safari && !cerradoReciente()) setTimeout(function () { if (!aviso) ofrecer(false); }, 1500);
 })();
