@@ -942,6 +942,14 @@ footer a{font-weight:600; color:var(--ink)}
     decodeProfile(code).then(function(p){ importDialog(p); render(); }, function(){ toast("El enlace no contiene un perfil válido"); render(); });
   }
 
+  /* App instalada en iPhone: arranca con ?c=CÓDIGO (lo pone assets/js/pwa.js antes de añadirla a la pantalla
+     de inicio), porque allí no comparte datos con Safari. Solo se usa dentro de la app instalada. */
+  function appCode(){
+    var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (!standalone) return null;
+    var c = new URLSearchParams(location.search).get("c");
+    return c && /^[2-9A-HJKMNP-Z]{4,6}$/i.test(c) ? c : null;
+  }
   async function init(){
     S.profile = load(KEY_P); S.ratings = migrateVotes(load(KEY_R) || {}); S.signals = load(KEY_G) || {};
     NV = Object.assign(NV, load(KEY_N) || {}); NV.ses = (NV.ses || 0) + 1; guardarAviso();
@@ -962,6 +970,7 @@ footer a{font-weight:600; color:var(--ink)}
     if (syncOn()) $("#fblink").hidden = false;
     if (location.hash.indexOf("#p=") === 0) handleImportHash();
     else if (location.hash.indexOf("#c=") === 0){ var cc = location.hash.slice(3); history.replaceState(null, "", location.pathname + location.search); render(); linkCode(cc); }
+    else if (appCode() && !SY.code){ var ac = appCode(); history.replaceState(null, "", location.pathname + location.hash); render(); linkCode(ac); }
     else render();
     if (syncOn()){ if (SY.code) pull(); else if (S.profile) createCode(); }
   }

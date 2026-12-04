@@ -13,6 +13,42 @@
   var standalone = window.matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
   if (standalone) return;
 
+  var ua = navigator.userAgent;
+  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|Instagram|FBAN|FBAV/.test(ua);
+
+  // En iPhone la app instalada no comparte datos con Safari. Para que herede el código de lector,
+  // se lleva en la dirección (?c=CÓDIGO), tanto en la página como en el manifest: según la versión de iOS
+  // se usa una u otra al «Añadir a pantalla de inicio». En Android no hace falta: comparten datos.
+  if (ios) {
+    var puesto = null;
+    var ponerCodigo = function () {
+      var code = null;
+      try { var s = JSON.parse(localStorage.getItem("criterio.sync.v1") || "null"); code = s && s.code; } catch (e) {}
+      if (!code) {
+        // Sin código propio: no conservar el de un enlace ajeno, para no instalar con el perfil de otro.
+        if (/[?&]c=/.test(location.search)) history.replaceState(history.state, "", location.pathname + location.hash);
+        return;
+      }
+      if (code === puesto) return;
+      puesto = code;
+      var q = "?c=" + encodeURIComponent(code);
+      if (location.search !== q) history.replaceState(history.state, "", location.pathname + q + location.hash);
+      var link = document.querySelector('link[rel="manifest"]');
+      if (link) {
+        fetch("manifest.json").then(function (r) { return r.json(); }).then(function (m) {
+          var base = new URL("./", location.href).href;
+          m.start_url = base + q; m.id = base; m.scope = base;
+          m.icons.forEach(function (i) { i.src = new URL(i.src, base).href; });
+          link.href = "data:application/manifest+json;charset=utf-8," + encodeURIComponent(JSON.stringify(m));
+        }).catch(function () {});
+      }
+    };
+    ponerCodigo();
+    window.addEventListener("hashchange", ponerCodigo);
+    setInterval(ponerCodigo, 4000);
+  }
+
   function cerradoReciente() {
     try { var t = +localStorage.getItem(KEY); return t && Date.now() - t < 30 * 86400000; } catch (e) { return false; }
   }
@@ -59,9 +95,6 @@
   window.addEventListener("appinstalled", function () { if (aviso) aviso.remove(); });
 
   // iPhone y iPad en Safari (no tienen aviso propio)
-  var ua = navigator.userAgent;
-  var ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
-  var safari = /Safari/.test(ua) && !/CriOS|FxiOS|EdgiOS|OPiOS|GSA|Instagram|FBAN|FBAV/.test(ua);
   if (ios && safari) {
     var compartir = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
       '<path d="M12 3v12"/><path d="M8 7l4-4 4 4"/><path d="M6 11v9h12v-9"/></svg>';
