@@ -52,10 +52,22 @@ def validar(ed, tax):
     except Exception:
         errores.append("createdAt no es una fecha ISO válida")
     items = ed["items"]
-    if not isinstance(items, list) or not (15 <= len(items) <= 40):
-        errores.append(f"La edición debe tener entre 15 y 40 noticias (tiene {len(items) if isinstance(items, list) else '?'})")
+    if not isinstance(items, list) or not (25 <= len(items) <= 40):
+        errores.append(f"La edición debe tener entre 25 y 40 noticias (tiene {len(items) if isinstance(items, list) else '?'})")
         if not isinstance(items, list):
             return errores
+    # Amplitud: todas las secciones con al menos 1 noticia y las principales con al menos 2
+    if isinstance(items, list):
+        cuenta = {}
+        for it in items:
+            if isinstance(it, dict):
+                cuenta[it.get("section")] = cuenta.get(it.get("section"), 0) + 1
+        for sec in secciones:
+            if cuenta.get(sec, 0) < 1:
+                errores.append(f"Falta al menos una noticia de la sección «{sec}»")
+        for sec in ("espana", "internacional", "economia", "tecnologia", "deportes", "madrid"):
+            if sec in secciones and cuenta.get(sec, 0) < 2:
+                errores.append(f"La sección «{sec}» necesita al menos 2 noticias (tiene {cuenta.get(sec, 0)})")
     vistos = set()
     for n, it in enumerate(items, 1):
         p = f"Noticia {n} ({it.get('id', 'sin id')})"
