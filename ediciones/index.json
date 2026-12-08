@@ -1,6 +1,13 @@
 {
- "updatedAt": "2026-12-08T04:49:49Z",
+ "updatedAt": "2026-12-08T11:55:00Z",
  "editions": [
+  {
+   "id": "2026-12-08-mediodia",
+   "label": "Edición del mediodía",
+   "createdAt": "2026-12-08T11:55:00Z",
+   "file": "ediciones/2026-12-08-mediodia.json",
+   "count": 26
+  },
   {
    "id": "2026-12-08-manana",
    "label": "Edición de la mañana",
@@ -91,13 +98,6 @@
    "createdAt": "2026-12-04T05:52:32Z",
    "file": "ediciones/2026-12-04-manana.json",
    "count": 25
-  },
-  {
-   "id": "2026-12-03-tarde",
-   "label": "Edición de la tarde",
-   "createdAt": "2026-12-03T18:55:06Z",
-   "file": "ediciones/2026-12-03-tarde.json",
-   "count": 30
   }
  ]
 }
