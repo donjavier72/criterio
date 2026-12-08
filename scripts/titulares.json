@@ -172,6 +172,38 @@
    "urls": [
     "https://www.bolsamania.com/"
    ]
+  },
+  {
+   "medio": "El Independiente",
+   "linea": "conservadora",
+   "tipo": "portada",
+   "urls": [
+    "https://www.elindependiente.com/"
+   ]
+  },
+  {
+   "medio": "esRadio",
+   "linea": "conservadora",
+   "tipo": "portada",
+   "urls": [
+    "https://esradio.libertaddigital.com/"
+   ]
+  },
+  {
+   "medio": "Telecinco",
+   "linea": "neutra",
+   "tipo": "portada",
+   "urls": [
+    "https://www.telecinco.es/noticias/"
+   ]
+  },
+  {
+   "medio": "Canal Sur",
+   "linea": "neutra",
+   "tipo": "portada",
+   "urls": [
+    "https://www.canalsur.es/noticias/"
+   ]
   }
  ]
 }

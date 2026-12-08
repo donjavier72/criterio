@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-04",
+ "actualizado": "2026-12-08",
  "nota": "Estado de acceso con WebFetch desde el entorno de tareas programadas. 'bloqueado' incluye SITE_BLOCKED y robots: no se sortea nunca. Ámbito acotado: los titulares salen solo de las portadas de 'principales'; el resto de 'funcionan' se usa solo para contrastar noticias concretas mediante WebSearch, no para leer portadas.",
  "principales": {
   "oficiales": [
@@ -62,7 +62,15 @@
    "rfef.es",
    "realmadrid.com",
    "eunavfor.eu",
-   "aisi.gov.uk"
+   "aisi.gov.uk",
+   "dgt.es",
+   "fcbarcelona.es",
+   "who.int",
+   "nasa.gov",
+   "europarl.europa.eu",
+   "poderjudicial.es",
+   "aena.es",
+   "seg-social.es"
   ],
   "referencia_espana": [
    "eldiario.es",
@@ -76,12 +84,19 @@
    "vozpopuli.com",
    "eldebate.com",
    "libertaddigital.com",
-   "elplural.com"
+   "elplural.com",
+   "elindependiente.com (prueba 8-12: carga artículos, política nacional)",
+   "esradio.libertaddigital.com (prueba 8-12: carga artículos; antes constaba como robots inaccesible)",
+   "telecinco.es (prueba 8-12: carga)",
+   "canalsur.es (prueba 8-12: carga)"
   ],
   "internacional": [
    "euronews.com",
    "scmp.com",
-   "techcrunch.com"
+   "techcrunch.com",
+   "aljazeera.com",
+   "axios.com",
+   "space.com"
   ],
   "especializados": [
    "bolsamania.com",
@@ -91,7 +106,13 @@
    "carbonbrief.org",
    "motor16.com",
    "hibridosyelectricos.com",
-   "solobasket.com"
+   "solobasket.com",
+   "km77.com",
+   "ecoticias.com",
+   "motor.es",
+   "eurohoops.net",
+   "sportsmole.co.uk",
+   "officechai.com"
   ]
  },
  "bloqueados": [
@@ -131,12 +152,14 @@
   "elsaltodiario.com",
   "elcorreo.com",
   "diariodesevilla.es",
-  "elindependiente.com",
   "bolsasymercados.es",
   "poderjudicial.es",
   "newtral.es",
   "abcnews.go.com (redirige a abcnews.com)",
-  "esradio.fm (robots.txt inaccesible)"
+  "3cat.cat (lectura falla: client_error)",
+  "eitb.eus (redirige a orain.eus)",
+  "cuatro.com (carga, pero la búsqueda no da noticias recientes)",
+  "lasexta.com, rtve.es, ondacero.es, cadenaser.com, rac1.cat, elcorreo.com, diariodesevilla.es (el 8-12 la búsqueda falló con PROXY_REJECTED: error del proxy, no confirma bloqueo del medio; rtve.es y cadenaser.com ya constaban como bloqueados)"
  ],
  "lineas_editoriales": {
   "progresista": [
@@ -164,7 +187,9 @@
    "eldiariomontanes.es",
    "larioja.com",
    "diariodesevilla.es",
-   "diariodecadiz.es"
+   "diariodecadiz.es",
+   "esradio.libertaddigital.com",
+   "esradio.fm"
   ]
  }
 }

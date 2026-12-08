@@ -104,6 +104,7 @@ def validar(ed, tax):
         if len(str(it.get("title", ""))) > 140:
             errores.append(f"{p}: título demasiado largo")
     errores += equilibrio(items)
+    errores += contraste(items)
     return errores
 
 
@@ -127,6 +128,44 @@ def recuento(items):
             if d in bloque_de:
                 bloques[bloque_de[d]] += 1
     return medios, bloques
+
+
+TEMAS_CONTRASTE = {"politica-nacional", "elecciones", "tribunales", "vivienda", "educacion", "sanidad",
+                   "madrid-ciudad", "madrid-planes", "madrid-transporte"}
+SECCIONES_CABECERA = {"espana", "internacional", "madrid", "sociedad"}
+
+
+def contraste(items):
+    """Contraste por noticia: en temas políticos o disputados (con importance 3 o más) y en las
+    noticias de cabecera (importance 4-5) de España, Internacional, Madrid y Sociedad hace falta
+    al menos una fuente progresista y una conservadora, o una fuente oficial. Si no se consigue,
+    la noticia baja a importance 2 o se descarta."""
+    f = ROOT / "fuentes.json"
+    if not f.exists():
+        return []
+    datos = json.loads(f.read_text(encoding="utf-8"))
+    bloque_de = {d: b for b, ds in datos.get("lineas_editoriales", {}).items() for d in ds}
+    oficiales = {d.split("/")[0].split(" ")[0] for d in datos.get("funcionan", {}).get("oficiales", [])}
+    errores = []
+    for i, it in enumerate(items):
+        imp = it.get("importance", 1)
+        if not isinstance(imp, int):
+            continue
+        disputado = bool(TEMAS_CONTRASTE & set(it.get("tags", []))) and imp >= 3
+        cabecera = imp >= 4 and it.get("section") in SECCIONES_CABECERA
+        if not (disputado or cabecera):
+            continue
+        bloques, oficial = set(), False
+        for s in it.get("sources", []):
+            d = dominio(s.get("url", "")) if isinstance(s, dict) else ""
+            if any(d == o or d.endswith("." + o) for o in oficiales) or d.endswith(".gob.es") or d.endswith("europa.eu"):
+                oficial = True
+            if d in bloque_de:
+                bloques.add(bloque_de[d])
+        if not oficial and not {"progresista", "conservadora"} <= bloques:
+            errores.append(f"{it.get('id', i)}: sin contraste (fuentes de {', '.join(sorted(bloques)) or 'ninguna línea'} y sin fuente oficial). "
+                           "Añade una fuente del bloque que falta u oficial, o baja importance a 2")
+    return errores
 
 
 def equilibrio(items):
