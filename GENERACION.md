@@ -12,8 +12,8 @@ Criterio es un periódico **público**, generado por IA y **sin revisión humana
 
 ## 2. Identifica la edición
 
-- Hora actual en Europe/Madrid. De 5:00 a 10:59 es la «Edición de la mañana» (`slot: "manana"`). Desde las 11:00 hasta las 23:59, la «Edición del mediodía» (`slot: "mediodia"`). Solo hay 2 ediciones al día (mañana y mediodía): ya no se publica la edición de la tarde/noche. Fuera de esas franjas (de 0:00 a 4:59), «Edición especial» (`slot: "especial"`).
-- Id de la edición: `AAAA-MM-DD-manana`, `AAAA-MM-DD-mediodia` o `AAAA-MM-DD-especial-HHMM`.
+- Hora actual en Europe/Madrid. De 5:00 a 12:59 es la «Edición de la mañana» (`slot: "manana"`; se lanza a las 6:00). De 13:00 a 23:59, la «Edición de la tarde» (`slot: "tarde"`; se lanza a las 20:00). Solo hay 2 ediciones al día. De 0:00 a 4:59, «Edición especial» (`slot: "especial"`).
+- Id de la edición: `AAAA-MM-DD-manana`, `AAAA-MM-DD-tarde` o `AAAA-MM-DD-especial-HHMM`.
 - Id de cada noticia: `e` + AAAAMMDD + `m`, `d`, `t` o `x` + `-` + dos cifras. Por ejemplo `e20261203m-01`.
 
 ## 3. Investiga
@@ -25,7 +25,7 @@ Criterio es un periódico **público**, generado por IA y **sin revisión humana
   - Orden recomendado: (1) feeds, en un solo lote; (2) elegir unas 30 candidatas; (3) WebSearch con `allowed_domains` para buscar la segunda fuente de cada una, **empezando por los medios progresistas distintos de elDiario.es** (Público, infoLibre, elPlural), que es lo que más escasea; (4) un único lote de lecturas con todas las URL; (5) redactar.
   - Descarta pronto las noticias con una sola fuente accesible: no gastes lecturas en ellas.
   - Ojo con las URL de WebSearch: a veces son de años anteriores. Comprueba la fecha en la URL o en el artículo antes de usarla.
-- Busca por separado cada sección de la taxonomía. Por la mañana, prioriza lo ocurrido desde la tarde anterior y la agenda del día; al mediodía, la apertura de los mercados y la actualidad de la mañana; si es ya tarde, también el cierre de los mercados.
+- Busca por separado cada sección de la taxonomía. Por la mañana, prioriza lo ocurrido desde la tarde anterior y la agenda del día; por la tarde, la actualidad del día y el cierre de los mercados.
 - Fuentes de referencia: EFE, Europa Press, RTVE, El País, El Mundo, El Confidencial, ABC, La Vanguardia, Expansión, Cinco Días, elDiario.es, Reuters, AP, BBC, y fuentes oficiales (BOE, INE, AEMET, Banco de España, organismos públicos). Para Madrid: Telemadrid, Comunidad y Ayuntamiento.
 - **Permisos denegados.** Si una lectura web se deniega por permisos, trátala como un medio bloqueado: no la reintentes, no pidas aprobación y sigue con otra fuente. La edición tiene que salir aunque falten algunas fuentes.
 - **Medios bloqueados.** No hagas pruebas de acceso al empezar: `fuentes.json` ya dice qué carga. En el entorno de tareas programadas (prueba del 3-12-2026) devolvían SITE_BLOCKED: Europa Press, RTVE, 20minutos, Expansión, El País, Cinco Días, El Mundo, ABC, La Vanguardia, El Confidencial, EFE (efe.com), BBC, Reuters, AP, Cadena SER, El Periódico, La Razón, La Voz de Galicia y Antena 3. COPE devuelve robots_disallowed. No los sortees con cachés, espejos ni otros métodos.
