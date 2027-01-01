@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-08",
+ "actualizado": "2027-01-01",
  "nota": "Estado de acceso con WebFetch desde el entorno de tareas programadas. 'bloqueado' incluye SITE_BLOCKED y robots: no se sortea nunca. Ámbito acotado: los titulares salen solo de las portadas de 'principales'; el resto de 'funcionan' se usa solo para contrastar noticias concretas mediante WebSearch, no para leer portadas.",
  "principales": {
   "oficiales": [
@@ -88,7 +88,8 @@
    "elindependiente.com (prueba 8-12: carga artículos, política nacional)",
    "esradio.libertaddigital.com (prueba 8-12: carga artículos; antes constaba como robots inaccesible)",
    "telecinco.es (prueba 8-12: carga)",
-   "canalsur.es (prueba 8-12: carga)"
+   "canalsur.es (prueba 8-12: carga)",
+   "elsaltodiario.com (prueba 1-1-2027: portada y artículo cargan)"
   ],
   "internacional": [
    "euronews.com",
@@ -112,7 +113,8 @@
    "motor.es",
    "eurohoops.net",
    "sportsmole.co.uk",
-   "officechai.com"
+   "officechai.com",
+   "bolsasymercados.es (prueba 1-1-2027: portada y noticias en inglés)"
   ]
  },
  "bloqueados": [
@@ -146,20 +148,15 @@
   "france24.com",
   "dw.com",
   "lemonde.fr",
-  "ondacero.es"
+  "ondacero.es",
+  "3cat.cat (client_error en dos pruebas, la última el 1-1-2027)",
+  "eitb.eus (redirige a orain.eus; no se sigue)",
+  "cuatro.com (solo caché antigua: la más reciente es del 25-11-2026)"
  ],
  "por_probar": [
-  "elsaltodiario.com",
-  "elcorreo.com",
-  "diariodesevilla.es",
-  "bolsasymercados.es",
-  "poderjudicial.es",
-  "newtral.es",
-  "abcnews.go.com (redirige a abcnews.com)",
-  "3cat.cat (lectura falla: client_error)",
-  "eitb.eus (redirige a orain.eus)",
-  "cuatro.com (carga, pero la búsqueda no da noticias recientes)",
-  "lasexta.com, rtve.es, ondacero.es, cadenaser.com, rac1.cat, elcorreo.com, diariodesevilla.es (el 8-12 la búsqueda falló con PROXY_REJECTED: error del proxy, no confirma bloqueo del medio; rtve.es y cadenaser.com ya constaban como bloqueados)"
+  "elcorreo.com, diariodesevilla.es, lasexta.com, rac1.cat (WebSearch con filtro de dominio da PROXY_REJECTED otra vez; WebFetch el 1-1-2027 sin respuesta de permiso: error temporal)",
+  "abcnews.go.com (1-1-2027: WebFetch sin respuesta de permiso, error temporal)",
+  "newtral.es (1-1-2027: artículo da client_error; la portada no se pudo probar porque el permiso no tuvo respuesta)"
  ],
  "lineas_editoriales": {
   "progresista": [
